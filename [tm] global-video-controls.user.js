@@ -68,6 +68,7 @@ const hasModernGMStorage =
 const hasModernGMDelete =
   typeof GM !== 'undefined' && typeof GM.deleteValue === 'function';
 const trackedShadowRootsByHost = new WeakMap();
+const knownShadowRoots = new Set();
 let shadowRootTrackingInstalled = false;
 
 let settingsConfig = null;
@@ -869,13 +870,21 @@ window.addEventListener('focus', handleAutoResumeTrigger);
 window.addEventListener('blur', handleAutoPauseTrigger);
 window.addEventListener('pagehide', handleAutoPauseTrigger);
 
-new MutationObserver(mutations => {
-  const hasExternalMutation = mutations.some(
-    mutation => !isNodeInsideControlPanel(mutation?.target),
-  );
+const pageMutationObserver = new MutationObserver(mutations => {
+  let hasExternalMutation = false;
+  const addedNodes = new Set();
+
+  for (const mutation of mutations) {
+    if (isNodeInsideControlPanel(mutation?.target)) continue;
+    hasExternalMutation = true;
+    mutation.addedNodes.forEach(node => addedNodes.add(node));
+  }
+
+  addedNodes.forEach(registerShadowRootsInSubtree);
   if (!hasExternalMutation) return;
   debouncedMain();
-}).observe(document.body, {
+});
+pageMutationObserver.observe(document.body, {
   childList: true,
   subtree: true,
 });
@@ -885,28 +894,80 @@ document.addEventListener('mousedown', addMouseEvents);
 window.addEventListener('beforeunload', stopSubtitlePresenceMonitoring);
 window.addEventListener('beforeunload', handleTimeTrackingBeforeUnload);
 
+/**
+ * Captures reachable shadow roots and indexes roots created by the page.
+ *
+ * @returns {void}
+ * @example
+ * ```js
+ * installShadowRootTracking();
+ * ```
+ */
 function installShadowRootTracking() {
   if (shadowRootTrackingInstalled) return;
   shadowRootTrackingInstalled = true;
 
   const elementPrototype = window.Element?.prototype;
   const originalAttachShadow = elementPrototype?.attachShadow;
-  if (typeof originalAttachShadow !== 'function') return;
 
-  try {
-    elementPrototype.attachShadow = function patchedAttachShadow(init) {
-      const createdShadowRoot = originalAttachShadow.call(this, init);
+  if (typeof originalAttachShadow === 'function') {
+    try {
+      elementPrototype.attachShadow = function patchedAttachShadow(init) {
+        const createdShadowRoot = originalAttachShadow.call(this, init);
 
-      // Closed roots are only discoverable if captured when created.
-      if (createdShadowRoot) {
-        trackedShadowRootsByHost.set(this, createdShadowRoot);
-      }
+        if (createdShadowRoot) {
+          trackedShadowRootsByHost.set(this, createdShadowRoot);
+          knownShadowRoots.add(createdShadowRoot);
+        }
 
-      return createdShadowRoot;
-    };
-  } catch (error) {}
+        return createdShadowRoot;
+      };
+    } catch (error) {}
+  }
+
+  registerShadowRootsInSubtree(document);
 }
 
+/**
+ * Indexes shadow roots within a subtree so later deep queries can reuse them.
+ *
+ * @param {Node} root The element, document, or document fragment to inspect.
+ * @returns {void}
+ * @example
+ * ```js
+ * registerShadowRootsInSubtree(document.body);
+ * ```
+ */
+function registerShadowRootsInSubtree(root) {
+  if (!root || typeof root.querySelectorAll !== 'function') return;
+
+  if (root.nodeType === Node.ELEMENT_NODE) {
+    const nestedShadowRoot = getKnownShadowRoot(root);
+    if (nestedShadowRoot && !knownShadowRoots.has(nestedShadowRoot)) {
+      knownShadowRoots.add(nestedShadowRoot);
+      registerShadowRootsInSubtree(nestedShadowRoot);
+    }
+  }
+
+  for (const element of root.querySelectorAll('*')) {
+    const nestedShadowRoot = getKnownShadowRoot(element);
+    if (!nestedShadowRoot || knownShadowRoots.has(nestedShadowRoot)) continue;
+
+    knownShadowRoots.add(nestedShadowRoot);
+    registerShadowRootsInSubtree(nestedShadowRoot);
+  }
+}
+
+/**
+ * Returns the open or previously captured shadow root for an element.
+ *
+ * @param {Element} hostElement The possible shadow host.
+ * @returns {ShadowRoot|null} The shadow root, or null if none is available.
+ * @example
+ * ```js
+ * const shadowRoot = getKnownShadowRoot(customElement);
+ * ```
+ */
 function getKnownShadowRoot(hostElement) {
   if (!hostElement) return null;
 
@@ -919,27 +980,60 @@ function getKnownShadowRoot(hostElement) {
   return trackedShadowRootsByHost.get(hostElement) || null;
 }
 
+/**
+ * Finds matching elements in the document and its indexed shadow roots.
+ *
+ * @param {string} selector The CSS selector to search for.
+ * @param {Document|DocumentFragment|Element} [root=document] The search root.
+ * @returns {Element[]} All unique matching elements.
+ * @example
+ * ```js
+ * const mediaElements = querySelectorAllDeep('video, audio');
+ * ```
+ */
 function querySelectorAllDeep(selector, root = document) {
   const matchedElements = [];
   const seenElements = new Set();
-  const seenRoots = new Set();
 
+  if (root === document) {
+    const rootsToSearch = [document];
+    for (const shadowRoot of knownShadowRoots) {
+      if (
+        !shadowRoot.host.isConnected ||
+        shadowRoot.host.ownerDocument !== document
+      ) {
+        knownShadowRoots.delete(shadowRoot);
+        continue;
+      }
+      rootsToSearch.push(shadowRoot);
+    }
+
+    for (const currentRoot of rootsToSearch) {
+      const directMatches = currentRoot.querySelectorAll(selector);
+      directMatches.forEach(item => {
+        if (seenElements.has(item)) return;
+        seenElements.add(item);
+        matchedElements.push(item);
+      });
+    }
+
+    return matchedElements;
+  }
+
+  const seenRoots = new Set();
   const visitRoot = currentRoot => {
     if (!currentRoot || seenRoots.has(currentRoot)) return;
     seenRoots.add(currentRoot);
 
-    const directMatches = currentRoot.querySelectorAll(selector);
-    directMatches.forEach(item => {
+    currentRoot.querySelectorAll(selector).forEach(item => {
       if (seenElements.has(item)) return;
       seenElements.add(item);
       matchedElements.push(item);
     });
 
-    const descendants = currentRoot.querySelectorAll('*');
-    descendants.forEach(element => {
+    currentRoot.querySelectorAll('*').forEach(element => {
       const nestedShadowRoot = getKnownShadowRoot(element);
-      if (!nestedShadowRoot) return;
-      visitRoot(nestedShadowRoot);
+      if (nestedShadowRoot) visitRoot(nestedShadowRoot);
     });
   };
 

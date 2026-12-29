@@ -8,6 +8,7 @@ Shadow DOM support:
 
 - Video and audio detection now searches through reachable shadow roots.
 - Subtitle selector matching also searches through reachable shadow roots.
+- Shadow roots are indexed at startup and when new subtrees are added, avoiding a full-page wildcard scan on every media or subtitle lookup.
 - Closed shadow roots are best-effort only: they can be supported when created after script injection, but browser encapsulation can still block full coverage.
 
 Behavior:
