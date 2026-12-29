@@ -550,7 +550,7 @@ async function initializePanel() {
     : PANEL_MARKUP;
   controlPanel = /** @type {HTMLElement} */ (template.content.firstElementChild);
   panelShadowRoot.append(controlPanel);
-  document.body.append(panelHost);
+  document.documentElement.append(panelHost);
 
   wirePanelControls();
   applyPanelPreferences();
@@ -717,6 +717,7 @@ function applyPanelAttachment() {
         void saveSettings();
       } else if (target) {
         if (panelHost.parentElement !== target) target.append(panelHost);
+        panelHost.classList.add('attached');
         controlPanel.classList.add('attached');
         controlPanel.style.position = 'relative';
         controlPanel.style.inset = 'auto';
@@ -738,16 +739,61 @@ function applyPanelAttachment() {
     void saveSettings();
   }
 
+  panelHost.classList.remove('attached');
   controlPanel.classList.remove('attached');
   controlPanel.style.position = 'fixed';
-  controlPanel.style.left = `${settings.position.left}px`;
-  controlPanel.style.top = `${settings.position.top}px`;
   controlPanel.style.inset = 'auto';
+  if (panelHost.parentElement !== document.documentElement) {
+    document.documentElement.append(panelHost);
+  }
+  const visiblePosition = clampPanelPosition(settings.position.left, settings.position.top);
+  if (
+    visiblePosition.left !== settings.position.left ||
+    visiblePosition.top !== settings.position.top
+  ) {
+    settings.position = visiblePosition;
+    void saveSettings();
+  }
+  controlPanel.style.left = `${visiblePosition.left}px`;
+  controlPanel.style.top = `${visiblePosition.top}px`;
   controlPanel.querySelector('[data-action="attach"]').setAttribute(
     'aria-pressed',
     String(settings.attached),
   );
-  if (panelHost.parentElement !== document.body) document.body.append(panelHost);
+}
+
+/**
+ * Keeps the floating panel's saved position within the current viewport.
+ * @param {number} left Requested horizontal position in CSS pixels.
+ * @param {number} top Requested vertical position in CSS pixels.
+ * @returns {{left: number, top: number}} A position that leaves the panel header reachable.
+ * @example
+ * const position = clampPanelPosition(savedLeft, savedTop);
+ */
+function clampPanelPosition(left, top) {
+  return {
+    left: Math.min(Math.max(0, left), Math.max(0, window.innerWidth - controlPanel.offsetWidth)),
+    top: Math.min(Math.max(0, top), Math.max(0, window.innerHeight - 32)),
+  };
+}
+
+/**
+ * Repositions an off-screen floating panel after the viewport changes size.
+ * @returns {void}
+ * @example
+ * window.addEventListener('resize', handlePanelViewportResize);
+ */
+function handlePanelViewportResize() {
+  if (!controlPanel || settings.attached) return;
+  const visiblePosition = clampPanelPosition(settings.position.left, settings.position.top);
+  if (
+    visiblePosition.left === settings.position.left &&
+    visiblePosition.top === settings.position.top
+  ) return;
+  settings.position = visiblePosition;
+  controlPanel.style.left = `${visiblePosition.left}px`;
+  controlPanel.style.top = `${visiblePosition.top}px`;
+  void saveSettings();
 }
 
 /**
@@ -762,11 +808,10 @@ function scheduleAttachmentRefresh() {
     attachmentRefreshRequest = null;
     if (!settings.attached || !controlPanel || !panelHost) return;
     if (!panelHost.isConnected) {
+      panelHost.classList.remove('attached');
       controlPanel.classList.remove('attached');
       controlPanel.style.position = 'fixed';
-      controlPanel.style.left = `${settings.position.left}px`;
-      controlPanel.style.top = `${settings.position.top}px`;
-      document.body.append(panelHost);
+      document.documentElement.append(panelHost);
     }
     applyPanelAttachment();
   });
@@ -1635,7 +1680,10 @@ async function startVideoControlsLite() {
   window.addEventListener('blur', pauseForBlur);
   window.addEventListener('focus', handleVisibilityChange);
   window.addEventListener('scroll', scheduleSelection, { passive: true });
-  window.addEventListener('resize', scheduleSelection, { passive: true });
+  window.addEventListener('resize', () => {
+    handlePanelViewportResize();
+    scheduleSelection();
+  }, { passive: true });
 
   if (settings.autoPauseOnBlur && document.hidden) pauseForBlur();
 }
@@ -1730,14 +1778,23 @@ const PANEL_MARKUP_POLICY = typeof trustedTypes === 'undefined'
 
 const PANEL_STYLES = `
   :host {
-    all: initial !important; display: contents !important;
+    all: initial !important;
+    position: fixed !important; left: 0 !important; top: 0 !important;
+    display: block !important; width: 100vw !important; height: 100vh !important;
+    z-index: 2147483646 !important; overflow: visible !important;
+    pointer-events: none !important;
+  }
+  :host(.attached) {
+    position: static !important; inset: auto !important;
+    display: contents !important; width: auto !important; height: auto !important;
+    z-index: auto !important; pointer-events: auto !important;
   }
   #tm-video-controls-lite {
     position: fixed; z-index: 2147483646; left: 12px; top: 100px;
     box-sizing: border-box; max-width: min(96vw, 900px); padding: 7px;
     color: #f4f7fb; background: #203246; border: 1px solid #4f6c85;
     border-radius: 8px; box-shadow: 0 4px 18px #0008;
-    font: 12px/1.4 system-ui, sans-serif; opacity: .88;
+    font: 12px/1.4 system-ui, sans-serif; opacity: .88; pointer-events: auto;
   }
   #tm-video-controls-lite:hover, #tm-video-controls-lite:focus-within { opacity: 1; }
   #tm-video-controls-lite * { box-sizing: border-box; }
