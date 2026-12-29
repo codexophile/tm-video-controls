@@ -4,6 +4,8 @@
 
 Install **[`[tm] global-video-controls-lite.user.js`](./%5Btm%5D%20global-video-controls-lite.user.js)** as a separate userscript when you want a smaller controller without the full script's subtitle automation, profile routing, playtime history, Shadow DOM indexing, iframe bridge, or Gist sync.
 
+The lite control panel and its stylesheet live in an open Shadow DOM root, isolating the controls from page styles and preventing the panel's styles from affecting the site. The shadow host moves into the selected page element when you attach the panel. When Trusted Types are available, the script uses a dedicated policy for its fixed panel markup so initialization works in documents that require `TrustedHTML` for HTML assignments.
+
 The lite script discovers page `<video>` and `<audio>` elements as the page changes, then chooses one active item in this order: playing, visible in the viewport, highest paint order, CSS `z-index`, and displayed area. A custom player can opt in by adding `data-video-controls-media` to its host and exposing its native `HTMLMediaElement` as a `mediaElement`, `video`, or `audio` property. Open or closed Shadow DOM and cross-frame media are intentionally not traversed.
 
 Example custom-player integration:

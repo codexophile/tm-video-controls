@@ -61,6 +61,8 @@ const userscriptGlobal = globalThis;
 let panelUpdatePending = false;
 /** @type {number | undefined} */
 let noticeTimeoutId;
+/** @type {HTMLElement | null} */
+let panelHost = null;
 
 const SETTINGS_KEY_PREFIX = 'tmVideoControlsLite:';
 const SETTINGS_DEFAULTS = Object.freeze({
@@ -536,14 +538,19 @@ function scheduleSelection() {
  * await initializePanel();
  */
 async function initializePanel() {
+  panelHost = document.createElement('div');
+  const panelShadowRoot = panelHost.attachShadow({ mode: 'open' });
   const stylesheet = document.createElement('style');
   stylesheet.textContent = PANEL_STYLES;
-  document.documentElement.append(stylesheet);
+  panelShadowRoot.append(stylesheet);
 
   const template = document.createElement('template');
-  template.innerHTML = PANEL_MARKUP;
+  template.innerHTML = PANEL_MARKUP_POLICY
+    ? PANEL_MARKUP_POLICY.createHTML(PANEL_MARKUP)
+    : PANEL_MARKUP;
   controlPanel = /** @type {HTMLElement} */ (template.content.firstElementChild);
-  document.body.append(controlPanel);
+  panelShadowRoot.append(controlPanel);
+  document.body.append(panelHost);
 
   wirePanelControls();
   applyPanelPreferences();
@@ -699,17 +706,17 @@ function applyPanelPreferences() {
  * applyPanelAttachment();
  */
 function applyPanelAttachment() {
-  if (!controlPanel) return;
+  if (!controlPanel || !panelHost) return;
   if (settings.attached && settings.attachSelector) {
     try {
       const target = document.querySelector(settings.attachSelector);
-      if (target && controlPanel.contains(target)) {
+      if (target && (target === panelHost || panelHost.contains(target))) {
         console.error('[Video Controls Lite] Attachment target cannot be inside the control panel.');
         showNotice('Choose a page element outside the control panel.');
         settings.attached = false;
         void saveSettings();
       } else if (target) {
-        if (controlPanel.parentElement !== target) target.append(controlPanel);
+        if (panelHost.parentElement !== target) target.append(panelHost);
         controlPanel.classList.add('attached');
         controlPanel.style.position = 'relative';
         controlPanel.style.inset = 'auto';
@@ -740,7 +747,7 @@ function applyPanelAttachment() {
     'aria-pressed',
     String(settings.attached),
   );
-  if (controlPanel.parentElement !== document.body) document.body.append(controlPanel);
+  if (panelHost.parentElement !== document.body) document.body.append(panelHost);
 }
 
 /**
@@ -753,13 +760,13 @@ function scheduleAttachmentRefresh() {
   if (attachmentRefreshRequest !== null) return;
   attachmentRefreshRequest = requestAnimationFrame(() => {
     attachmentRefreshRequest = null;
-    if (!settings.attached || !controlPanel) return;
-    if (!controlPanel.isConnected) {
+    if (!settings.attached || !controlPanel || !panelHost) return;
+    if (!panelHost.isConnected) {
       controlPanel.classList.remove('attached');
       controlPanel.style.position = 'fixed';
       controlPanel.style.left = `${settings.position.left}px`;
       controlPanel.style.top = `${settings.position.top}px`;
-      document.body.append(controlPanel);
+      document.body.append(panelHost);
     }
     applyPanelAttachment();
   });
@@ -1567,8 +1574,8 @@ async function startVideoControlsLite() {
     let domTreeChanged = false;
     for (const record of records) {
       if (
-        controlPanel &&
-        (record.target === controlPanel || controlPanel.contains(record.target))
+        panelHost &&
+        (record.target === panelHost || panelHost.contains(record.target))
       ) {
         continue;
       }
@@ -1714,7 +1721,17 @@ const PANEL_MARKUP = `
   </section>
 `;
 
+// Keep this policy limited to the script's fixed markup, never page-provided strings.
+const PANEL_MARKUP_POLICY = typeof trustedTypes === 'undefined'
+  ? null
+  : trustedTypes.createPolicy('tm-video-controls-lite', {
+    createHTML: () => PANEL_MARKUP,
+  });
+
 const PANEL_STYLES = `
+  :host {
+    all: initial !important; display: contents !important;
+  }
   #tm-video-controls-lite {
     position: fixed; z-index: 2147483646; left: 12px; top: 100px;
     box-sizing: border-box; max-width: min(96vw, 900px); padding: 7px;
