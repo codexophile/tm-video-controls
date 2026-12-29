@@ -1,0 +1,70 @@
+Create a separate lite version of the current existing main script. name it `[tm] global-video-controls-lite.user.js`. create the new script from ground up focusing on performance and page responsiveness. implement the features that were done poorly, the right/better way. 
+# Include/keep/add the following features
+
+- **Site-wide media discovery:** Automatically finds `<video>` and `<audio>` elements (or custom media elements).
+- Selects only one active media item.
+   - selects only one most relevant media even if the page has multiple media elements.
+   - Prioritization criteria
+	- Actively playing
+	- Visible in the viewport
+	- Topmost (layer/zindex)
+- **Floating control panel:**
+	- Modes
+		- Dragable
+		- Attach to a page element
+	- #💾 Drag positions, attachment, auto-hide, and profile settings persist by hostname. 
+- **Playback controls (Buttons):**
+	- Play/pause (Default shortcuts: `k`, `middle-mouse-button`)
+	- loop
+	- restart
+	- AB repeat
+		- Set A marker (Default keyboard shortcut: `[`)
+		- Set B marker (Default keyboard shortcut: `]`)
+		- Reset (Default keyboard shortcut: `\`)
+	- Cycle through playback rates ((Default keyboard shortcut: `z`))
+		- Current playback rate
+		- 1×
+		- Fast playback rate (configurable. Default = 3×)
+	- Auto pause on tab blur (toggle)
+	- Seek controls
+		- Small step (Back and forward. Default 5-second)
+		- Big step (Back and forward. Default 60-second) 
+		- Precise frame by frame stepping (Backwards and forwards)
+	- Scroll currently active media element in to view
+	- 90-degree rotation (Clockwise and anticlockwise)
+	- Activate full screen
+	- Activate Picture-in-Picture
+	- Toggle mute (Default keyboard shortcut: `m`)
+- Keyboard shortcuts are enabled by default. should only work when a text input field is not active.
+	- #💾 Can be toggled off for the current site
+- **Volume controls:** Independent low-volume (0–0.25) and extended-volume (0.25–1) sliders. **Use:** adjust either volume slider; either one updates the actual media volume.
+- **Frame export:** Download the current frame as a PNG or copy it to the clipboard. **Use:** click `📷` to download or `📋` to copy.
+- **Page and media copying:**
+	- Copy the current page URL
+	- active media `currentSrc` 
+- **Live playback summary:**
+	- first row
+		- player state
+		- ready state
+		- netword state
+		- error state
+		- frame rate
+		- bitrate
+		- video dimensions (w×h)
+		- current video element area (w × h) as a percentage of the actual area (actual w × actual h) of the video
+		- Header percentage, elapsed/remaining time, adjusted remaining time, and a compact time-progress popup. **Use:** click the `Time progress` row to open per-page playtime, waiting time, duration, and current-position details.
+	- Second row
+		- playback progress percentage
+		- current time
+		- remaining time
+- **Live media telemetry:** Reports frame rate, estimated bitrate, displayed-to-source dimensions, text/audio/video track availability, playback state, ready state, network state, and media errors. State badges update from media events; dimensions update.
+- keep/improve the color coding of the indicators of the UI.
+- features/settings tagged with #💾 should store their state for each site using gm_get/setValue functions.
+# Remove the following functionalities
+- **Subtitle auto-speed:** Reads visible subtitle text from a CSS selector, including open Shadow DOM, switches to 1x while subtitles are present, and switches to a configurable fast speed after a 180 ms grace period when text disappears. Music symbols force fast speed. **Use:** enter a selector such as `.ytp-caption-segment`, then enable `Subtitle auto-speed` or `🚀`.
+- **Subtitle selector tools:** Validates and remembers per-profile selectors, highlights availability with the `🚀` indicator, enables subtitle text selection/copy styling, centers matched subtitle roots in iframe contexts, and detects matching selectors across profiles for merge prompts.
+- **Optional playtime tracking:** Separately stored, disabled by default, and normalized by top-level page URL. Iframe media requests the parent-tab URL so iframe views count under the parent page. **Use:** enable `Enable playtime tracking` in the time-progress popup.
+- **Profile and hostname routing:** Stores one canonical JSON profile/rule configuration, supports exact and wildcard hostname rules, duplicate-selector startup detection, and profile merge prompts.
+- **GitHub Gist sync:** Optional push/pull/status setup using a private token and hardcoded gist/file targets. Supports debounced automatic pushes, cross-tab storage-change listeners, startup/pull loop suppression, and a lightweight cross-tab lock.
+- **Shadow DOM support:** Indexes open/nested shadow roots for efficient media and subtitle discovery and observes DOM mutations; closed roots are only best-effort by browser encapsulation.
+- **Iframe support:** Keeps positions and playback focus behavior frame-local, bridges top-page URL tracking between frames, and can center matched subtitle roots inside the iframe.
