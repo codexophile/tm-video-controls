@@ -11,5 +11,8 @@
     "../[fun] storyboards.js",
     "../[fun] vanilla - presets.js",
     "../[fun] vanilla.js"
+  ],
+  "exclude": [
+    "**/*.user.js"
   ]
 }

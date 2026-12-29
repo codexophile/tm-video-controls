@@ -1,5 +1,33 @@
 # Global Video Controls Userscript
 
+## Lite Version
+
+Install **[`[tm] global-video-controls-lite.user.js`](./%5Btm%5D%20global-video-controls-lite.user.js)** as a separate userscript when you want a smaller controller without the full script's subtitle automation, profile routing, playtime history, Shadow DOM indexing, iframe bridge, or Gist sync.
+
+The lite script discovers page `<video>` and `<audio>` elements as the page changes, then chooses one active item in this order: playing, visible in the viewport, highest paint order, CSS `z-index`, and displayed area. A custom player can opt in by adding `data-video-controls-media` to its host and exposing its native `HTMLMediaElement` as a `mediaElement`, `video`, or `audio` property. Open or closed Shadow DOM and cross-frame media are intentionally not traversed.
+
+Example custom-player integration:
+
+```html
+<my-player data-video-controls-media></my-player>
+```
+
+```js
+customElements.define('my-player', class extends HTMLElement {
+  get mediaElement() {
+    return this.querySelector('video');
+  }
+});
+```
+
+The page should define the custom element and expose its native media node; the lite script then observes the player host and controls that node.
+
+Use the panel buttons for play/pause, restart, 5-second and 60-second seeks, frame stepping, A-B repeat, rate toggle, loop, mute, volume, rotation, fullscreen, picture-in-picture, frame export, and URL copying. Keyboard shortcuts are enabled initially: **K** toggles playback, **Z** toggles 1×/configured fast rate, **M** toggles mute, **[** sets A, **]** sets B, and **\\** clears A-B markers. Middle-clicking the active media also toggles playback. Shortcuts are ignored while typing and can be disabled in **Settings**.
+
+To use it, choose an active media item and click the playback controls; set the fast rate and seek intervals in the panel or **Settings**. The low-volume slider covers **0–0.25**, while the extended slider covers **0.25–1**; either slider changes the same media volume. Click **📷** to download a PNG frame or **📋** to copy it where image clipboard permissions are available.
+
+Drag the panel header to move the floating panel; use **Attach** with a CSS selector to place it in a page element. If the target is added later or replaced during page navigation, the panel retries attachment as the DOM changes. Auto-hide, position, attachment, shortcut and focus-pause toggles, seek intervals, and fast rate are saved separately for each hostname through userscript storage. The time summary reports the active media's position and duration only; it does not record per-page play/wait history. Frame-rate and bitrate indicators are best-effort estimates and display unavailable when the browser does not expose suitable counters.
+
 ## Features
 
 - **Site-wide media discovery:** Automatically finds `<video>` and `<audio>` elements, including media inside open Shadow DOM roots, and selects the active playing or visible media.
