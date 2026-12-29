@@ -1,5 +1,27 @@
 # Global Video Controls Userscript
 
+## Features
+
+- **Site-wide media discovery:** Automatically finds `<video>` and `<audio>` elements, including media inside open Shadow DOM roots, and selects the active playing or visible media.
+- **Floating control panel:** Drag or attach the panel to a page element; drag positions, attachment, auto-hide, and profile settings persist by hostname. **Use:** open the panel on a media page, drag it to a preferred position, or click `📌` for attached mode.
+- **Playback controls:** Play/pause, loop, restart, 5-second and 60-second seeking, precise frame stepping, scroll-to-player, resize, 90-degree rotation, full screen, and Picture-in-Picture. **Use:** use the header and control-panel buttons, or middle-click the active video to toggle playback.
+- **Speed controls:** Manual 0x–2x speed adjustment, instant 1x/fast-speed toggling, and synchronized slider and number input. **Use:** click `💨`, or right-click it to open the precise speed popup.
+- **Keyboard controls:** `j`/`l` seek by 5 seconds, `z` toggles normal/fast speed, `x`/`c` decrease/increase speed by 0.5x, `m` toggles mute, `b`/`n` adjust volume in coarse steps, and `Shift+B`/`Shift+N` adjust volume in fine steps. `Shift+Z` toggles subtitle auto-speed.
+- **Volume controls:** Independent low-volume (0–0.25) and extended-volume (0.25–1) sliders, mute, and `Shift+M` for reset-to-50-percent. **Use:** adjust either volume slider; either one updates the actual media volume.
+- **Subtitle auto-speed:** Reads visible subtitle text from a CSS selector, including open Shadow DOM, switches to 1x while subtitles are present, and switches to a configurable fast speed after a 180 ms grace period when text disappears. Music symbols force fast speed. **Use:** enter a selector such as `.ytp-caption-segment`, then enable `Subtitle auto-speed` or `🚀`.
+- **Subtitle selector tools:** Validates and remembers per-profile selectors, highlights availability with the `🚀` indicator, enables subtitle text selection/copy styling, centers matched subtitle roots in iframe contexts, and detects matching selectors across profiles for merge prompts.
+- **Pause on focus loss:** Automatically pauses in the active tab or iframe when the window loses focus and resumes on focus when safe. **Use:** enable `Pause on focus loss`.
+- **Frame export:** Download the current frame as a PNG or copy it to the clipboard. **Use:** click `📷` to download or `📋` to copy.
+- **Page and media copying:** Copy the current page URL or active media `currentSrc` directly from the panel with userscript clipboard APIs.
+- **Live playback summary:** Header percentage, elapsed/remaining time, adjusted remaining time, and a compact time-progress popup. **Use:** click the `Time progress` row to open per-page playtime, waiting time, duration, and current-position details.
+- **Optional playtime tracking:** Separately stored, disabled by default, and normalized by top-level page URL. Iframe media requests the parent-tab URL so iframe views count under the parent page. **Use:** enable `Enable playtime tracking` in the time-progress popup.
+- **Live media telemetry:** Reports frame rate, estimated bitrate, displayed-to-source dimensions, text/audio/video track availability, playback state, ready state, network state, and media errors. State badges update from media events; dimensions update through `ResizeObserver`.
+- **Profile and hostname routing:** Stores one canonical JSON profile/rule configuration, supports exact and wildcard hostname rules, duplicate-selector startup detection, and profile merge prompts.
+- **GitHub Gist sync:** Optional push/pull/status setup using a private token and hardcoded gist/file targets. Supports debounced automatic pushes, cross-tab storage-change listeners, startup/pull loop suppression, and a lightweight cross-tab lock.
+- **Shadow DOM support:** Indexes open/nested shadow roots for efficient media and subtitle discovery and observes DOM mutations; closed roots are only best-effort by browser encapsulation.
+- **Iframe support:** Keeps positions and playback focus behavior frame-local, bridges top-page URL tracking between frames, and can center matched subtitle roots inside the iframe.
+- **Special/optional requirements:** Best performance uses a modern userscript manager with GM storage/menu/clipboard APIs, `MutationObserver` or the shared Central Observer API, `ResizeObserver`, `fetch`, Canvas 2D, `navigator.clipboard`/`ClipboardItem` for image copy, and browser Picture-in-Picture and Fullscreen APIs.
+
 ## Subtitle Auto-Speed (DOM Selector Mode)
 
 This userscript now includes a speed-transition mode inspired by mpv behavior, adapted for webpages.
