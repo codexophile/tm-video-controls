@@ -1001,9 +1001,7 @@ function renderPanel() {
 
   setBadge(
     query('[data-state="active"]'),
-    media
-      ? `${media.tagName.toLowerCase()} · ${media.paused ? 'paused' : 'playing'}`
-      : 'No media',
+    media ? (media.paused ? '❚❚' : '▶') : 'No media',
     Boolean(media && !media.paused && !media.ended),
   );
   setBadge(
@@ -1882,7 +1880,6 @@ async function startVideoControlsLite() {
 const PANEL_MARKUP = `
   <section id="tm-video-controls-lite" aria-label="Video controls lite">
     <header data-role="header" title="Drag to move the control panel">
-      <strong>Video Controls Lite</strong>
       <span class="state" data-state="active">No media</span>
       <span class="state" data-state="ready">R—</span>
       <span class="state" data-state="network">N—</span>
