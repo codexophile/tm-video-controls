@@ -56,6 +56,23 @@ const userscriptGlobal = globalThis;
  * }} ExtendedVideoElement
  */
 
+/**
+ * @typedef {object} PlaybackTelemetrySample
+ * @property {number} duration Eligible playback duration represented by the sample.
+ * @property {number | null} frameRate Frames per second, if available.
+ * @property {number | null} bitrate Bits per second, if available.
+ */
+
+/**
+ * @typedef {object} MediaTelemetryState
+ * @property {PlaybackTelemetrySample[]} samples Recent eligible playback samples.
+ * @property {string} frameRateText Cached average FPS label.
+ * @property {string} bitrateText Cached average bitrate label.
+ * @property {number} sampleAt Time of the last eligible counter baseline.
+ * @property {number | null} frameCount Frame counter baseline.
+ * @property {number | null} decodedBytes Decoded-byte counter baseline.
+ */
+
 /** @type {boolean} */
 let panelUpdatePending = false;
 /** @type {number | undefined} */
@@ -111,6 +128,8 @@ const pendingCustomElements = new WeakSet();
 const customMediaReferences = new WeakMap();
 /** @type {WeakMap<HTMLMediaElement, number>} */
 const mediaRotations = new WeakMap();
+/** @type {WeakMap<HTMLMediaElement, MediaTelemetryState>} */
+const mediaTelemetry = new WeakMap();
 
 /** @type {HTMLMediaElement | null} */
 let activeMedia = null;
@@ -138,24 +157,13 @@ let panelDragOrigin = null;
 /** @type {number} */
 let frameSamplingToken = 0;
 /** @type {number} */
-let lastFrameSampleAt = 0;
-/** @type {number} */
-let lastDecodedFrames = 0;
-/** @type {number} */
 let estimatedFrameRate = 30;
 /** @type {number} */
 let estimatedFrameDuration = 1 / 30;
 /** @type {number | null} */
 let previousVideoFrameTime = null;
 /** @type {number} */
-let lastDecodedBytes = 0;
-/** @type {number} */
-let lastBitrateSampleAt = 0;
-/** @type {string} */
-let lastFrameRateText = '—';
-/** @type {string} */
-let lastBitrateText = '—';
-
+let videoFrameCallbackCount = 0;
 /**
  * Loads and normalizes this hostname's saved preferences.
  * @returns {Promise<void>}
@@ -387,6 +395,25 @@ function registerMedia(media) {
     media.addEventListener(eventName, () => {
       if (eventName === 'play' || eventName === 'playing') pausedForBlur = null;
       if (
+        media === activeMedia &&
+        [
+          'play',
+          'playing',
+          'pause',
+          'ended',
+          'ratechange',
+          'seeking',
+          'seeked',
+          'waiting',
+          'stalled',
+          'emptied',
+          'abort',
+          'error',
+        ].includes(eventName)
+      ) {
+        resetPlaybackTelemetryBaseline(media);
+      }
+      if (
         eventName === 'playing' &&
         media === activeMedia &&
         media instanceof HTMLVideoElement
@@ -523,15 +550,15 @@ function selectActiveMedia() {
   activeMedia = nextMedia;
   repeatStart = null;
   repeatEnd = null;
-  lastFrameSampleAt = 0;
-  lastDecodedFrames = 0;
   estimatedFrameRate = 30;
   estimatedFrameDuration = 1 / 30;
   previousVideoFrameTime = null;
-  lastDecodedBytes = 0;
-  lastBitrateSampleAt = 0;
-  lastFrameRateText = '—';
-  lastBitrateText = '—';
+  videoFrameCallbackCount = 0;
+  if (nextMedia) {
+    const telemetry = getMediaTelemetryState(nextMedia);
+    resetPlaybackTelemetryBaseline(nextMedia);
+    renderTelemetryReadouts(telemetry);
+  }
   if (document.hidden && settings.autoPauseOnBlur) pauseForBlur();
   if (nextMedia instanceof HTMLVideoElement) startVideoFrameSampling(nextMedia);
   schedulePanelUpdate();
@@ -552,13 +579,13 @@ function startVideoFrameSampling(video) {
   const sampleFrame = (_now, metadata) => {
     if (token !== frameSamplingToken || video !== activeMedia || video.paused)
       return;
+    videoFrameCallbackCount += 1;
     const mediaTime = Number(metadata.mediaTime);
     if (previousVideoFrameTime !== null && mediaTime > previousVideoFrameTime) {
       const frameDuration = mediaTime - previousVideoFrameTime;
       if (frameDuration > 0.001 && frameDuration < 1) {
         estimatedFrameDuration = frameDuration;
         estimatedFrameRate = 1 / frameDuration;
-        lastFrameRateText = `${estimatedFrameRate.toFixed(1)} fps`;
       }
     }
     previousVideoFrameTime = mediaTime;
@@ -1090,8 +1117,6 @@ function renderPanel() {
   query('[data-readout="area"]').textContent = video
     ? formatVideoArea(video)
     : '—';
-  query('[data-readout="fps"]').textContent = updateFrameRate(video);
-  query('[data-readout="bitrate"]').textContent = updateBitrate(video);
   query('[data-track="text"]').textContent =
     `T ${media?.textTracks?.length ?? 0}`;
   const mediaWithAudioTracks = media
@@ -1187,76 +1212,166 @@ function formatVideoArea(video) {
   if (!video.videoWidth || !video.videoHeight) return '—';
   const displayedArea = video.clientWidth * video.clientHeight;
   const sourceArea = video.videoWidth * video.videoHeight;
-  return `${((displayedArea / sourceArea) * 100).toFixed(1)}% area`;
+  return `${((displayedArea / sourceArea) * 100).toFixed(1)}%`;
 }
 
 /**
- * Samples browser frame counters to estimate the current frame rate.
- * @param {HTMLVideoElement | null} video Video element, if supported.
- * @returns {string} Estimated frames per second or an unavailable marker.
+ * Returns or creates the cached telemetry state for a media element.
+ * @param {HTMLMediaElement} media Media element whose state is requested.
+ * @returns {MediaTelemetryState} Its rolling samples, baselines, and readouts.
  * @example
- * const fpsLabel = updateFrameRate(videoElement);
+ * const telemetry = getMediaTelemetryState(videoElement);
  */
-function updateFrameRate(video) {
-  if (!video) {
-    lastFrameRateText = '—';
-    return lastFrameRateText;
+function getMediaTelemetryState(media) {
+  let telemetry = mediaTelemetry.get(media);
+  if (!telemetry) {
+    telemetry = {
+      samples: [],
+      frameRateText: '—',
+      bitrateText: '—',
+      sampleAt: 0,
+      frameCount: null,
+      decodedBytes: null,
+    };
+    mediaTelemetry.set(media, telemetry);
   }
-  if (typeof video.getVideoPlaybackQuality !== 'function')
-    return lastFrameRateText;
-  const now = performance.now();
-  const frames = video.getVideoPlaybackQuality().totalVideoFrames;
+  return telemetry;
+}
+
+/**
+ * Clears one media element's counter baselines without changing its cached averages.
+ * @param {HTMLMediaElement | null} media Media element whose baseline is reset.
+ * @returns {void}
+ * @example
+ * resetPlaybackTelemetryBaseline(activeMedia);
+ */
+function resetPlaybackTelemetryBaseline(media) {
+  if (!media) return;
+  const telemetry = getMediaTelemetryState(media);
+  telemetry.sampleAt = 0;
+  telemetry.frameCount = null;
+  telemetry.decodedBytes = null;
+}
+
+/**
+ * Displays a media element's cached telemetry values in the panel.
+ * @param {MediaTelemetryState} telemetry Cached telemetry to display.
+ * @returns {void}
+ * @example
+ * renderTelemetryReadouts(getMediaTelemetryState(activeMedia));
+ */
+function renderTelemetryReadouts(telemetry) {
+  if (!controlPanel) return;
+  controlPanel.querySelector('[data-readout="fps"]').textContent =
+    telemetry.frameRateText;
+  controlPanel.querySelector('[data-readout="bitrate"]').textContent =
+    telemetry.bitrateText;
+}
+
+/**
+ * Adds an eligible playback sample to the trailing five-second averages.
+ * Samples are ignored unless the active video is playing at normal speed and is
+ * not seeking; invalid states clear only counter baselines, preserving readouts.
+ * @returns {void}
+ * @example
+ * window.setInterval(samplePlaybackTelemetry, 500);
+ */
+function samplePlaybackTelemetry() {
+  const video =
+    activeMedia instanceof HTMLVideoElement ? activeMedia : null;
+  const telemetry = activeMedia
+    ? getMediaTelemetryState(activeMedia)
+    : null;
   if (
-    lastFrameSampleAt &&
-    now > lastFrameSampleAt &&
-    frames >= lastDecodedFrames
+    !video ||
+    video.paused ||
+    video.ended ||
+    video.seeking ||
+    video.playbackRate !== 1
   ) {
-    estimatedFrameRate =
-      ((frames - lastDecodedFrames) * 1000) / (now - lastFrameSampleAt);
-    if (estimatedFrameRate > 0) {
-      estimatedFrameDuration = 1 / estimatedFrameRate;
-      lastFrameRateText = `${estimatedFrameRate.toFixed(1)} fps`;
+    resetPlaybackTelemetryBaseline(activeMedia);
+    return;
+  }
+
+  const now = performance.now();
+  const extendedVideo = /** @type {ExtendedVideoElement} */ (video);
+  const frameCount =
+    typeof video.getVideoPlaybackQuality === 'function'
+      ? video.getVideoPlaybackQuality().totalVideoFrames
+      : typeof extendedVideo.requestVideoFrameCallback === 'function'
+        ? videoFrameCallbackCount
+        : null;
+  const decodedBytes =
+    typeof extendedVideo.webkitVideoDecodedByteCount === 'number'
+      ? extendedVideo.webkitVideoDecodedByteCount
+      : null;
+
+  if (!telemetry || !telemetry.sampleAt) {
+    if (telemetry) {
+      telemetry.sampleAt = now;
+      telemetry.frameCount = frameCount;
+      telemetry.decodedBytes = decodedBytes;
+    }
+    return;
+  }
+
+  const duration = (now - telemetry.sampleAt) / 1000;
+  if (duration <= 0) return;
+  const frameRate =
+    frameCount !== null &&
+    telemetry.frameCount !== null &&
+    frameCount >= telemetry.frameCount
+      ? (frameCount - telemetry.frameCount) / duration
+      : null;
+  const bitrate =
+    decodedBytes !== null &&
+    telemetry.decodedBytes !== null &&
+    decodedBytes >= telemetry.decodedBytes
+      ? ((decodedBytes - telemetry.decodedBytes) * 8) / duration
+      : null;
+
+  telemetry.sampleAt = now;
+  telemetry.frameCount = frameCount;
+  telemetry.decodedBytes = decodedBytes;
+  telemetry.samples.push({ duration, frameRate, bitrate });
+
+  let excessDuration =
+    telemetry.samples.reduce((total, sample) => total + sample.duration, 0) -
+    5;
+  while (excessDuration > 0 && telemetry.samples.length) {
+    const oldestSample = telemetry.samples[0];
+    if (oldestSample.duration <= excessDuration) {
+      excessDuration -= oldestSample.duration;
+      telemetry.samples.shift();
+    } else {
+      oldestSample.duration -= excessDuration;
+      excessDuration = 0;
     }
   }
-  lastDecodedFrames = frames;
-  lastFrameSampleAt = now;
-  return lastFrameRateText;
-}
 
-/**
- * Estimates bitrate from decoded-byte counters when the browser exposes them.
- * @param {HTMLVideoElement | null} video Video element, if supported.
- * @returns {string} Estimated bitrate or an unavailable marker.
- * @example
- * const bitrateLabel = updateBitrate(videoElement);
- */
-function updateBitrate(video) {
-  if (!video) {
-    lastBitrateText = '—';
-    return lastBitrateText;
+  let frameRateTotal = 0;
+  let frameRateDuration = 0;
+  let bitrateTotal = 0;
+  let bitrateDuration = 0;
+  for (const sample of telemetry.samples) {
+    if (sample.frameRate !== null) {
+      frameRateTotal += sample.frameRate * sample.duration;
+      frameRateDuration += sample.duration;
+    }
+    if (sample.bitrate !== null) {
+      bitrateTotal += sample.bitrate * sample.duration;
+      bitrateDuration += sample.duration;
+    }
   }
-  const extendedVideo = /** @type {ExtendedVideoElement} */ (video);
-  if (typeof extendedVideo.webkitVideoDecodedByteCount !== 'number') {
-    lastBitrateText = '—';
-    return lastBitrateText;
+
+  if (frameRateDuration) {
+    telemetry.frameRateText = (frameRateTotal / frameRateDuration).toFixed(1);
   }
-  const now = performance.now();
-  const bytes = extendedVideo.webkitVideoDecodedByteCount;
-  if (
-    lastBitrateSampleAt &&
-    now > lastBitrateSampleAt &&
-    bytes >= lastDecodedBytes
-  ) {
-    const bitsPerSecond =
-      ((bytes - lastDecodedBytes) * 8 * 1000) / (now - lastBitrateSampleAt);
-    lastBitrateText =
-      bitsPerSecond >= 1_000_000
-        ? `${(bitsPerSecond / 1_000_000).toFixed(1)} Mbps`
-        : `${(bitsPerSecond / 1000).toFixed(0)} Kbps`;
+  if (bitrateDuration) {
+    const averageBitrate = bitrateTotal / bitrateDuration;
+    telemetry.bitrateText = (averageBitrate / 1000).toFixed(0);
   }
-  lastDecodedBytes = bytes;
-  lastBitrateSampleAt = now;
-  return lastBitrateText;
+  renderTelemetryReadouts(telemetry);
 }
 
 /**
@@ -1790,6 +1905,7 @@ function handleVisibilityChange() {
 async function startVideoControlsLite() {
   await loadSettings();
   await initializePanel();
+  window.setInterval(samplePlaybackTelemetry, 500);
   discoverMedia(document);
 
   const observer = new MutationObserver(records => {
@@ -1884,10 +2000,10 @@ const PANEL_MARKUP = `
       <span class="state" data-state="ready">R—</span>
       <span class="state" data-state="network">N—</span>
       <span class="state good" data-state="error">OK</span>
-      <span class="state" data-readout="fps">—</span>
-      <span class="state" data-readout="bitrate">—</span>
+      <span class="state" data-readout="fps" title="Estimated frame rate in frames per second">—</span>
+      <span class="state" data-readout="bitrate" title="Estimated bitrate in kilobits per second">—</span>
       <span class="state" data-readout="dimensions">—</span>
-      <span class="state" data-readout="area">—</span>
+      <span class="state" data-readout="area" title="Displayed video area as a percentage of source video area">—</span>
       <button type="button" data-action="time-details" title="Show playback time details">Time progress</button>
       <label class="inline"><input type="checkbox" data-setting="auto-hide"> Auto-hide</label>
       <button type="button" data-action="attach" aria-pressed="false" title="Attach the panel to the selected page element">Attach</button>
@@ -2008,23 +2124,25 @@ const PANEL_STYLES = `
     font-variant-numeric: tabular-nums; text-align: center;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  #tm-video-controls-lite .state { width: calc(8ch + 10px); flex: 0 0 calc(8ch + 10px); }
+  #tm-video-controls-lite .state[data-state="active"] {
+    width: calc(8ch + 10px); flex: 0 0 calc(8ch + 10px);
+  }
   #tm-video-controls-lite .state[data-state="ready"],
   #tm-video-controls-lite .state[data-state="network"],
   #tm-video-controls-lite .state[data-state="error"] {
     width: calc(2ch + 10px); flex-basis: calc(2ch + 10px);
   }
   #tm-video-controls-lite .state[data-readout="fps"] {
-    width: calc(9ch + 10px); flex-basis: calc(9ch + 10px);
+    width: calc(5ch + 10px); flex-basis: calc(5ch + 10px);
   }
   #tm-video-controls-lite .state[data-readout="bitrate"] {
-    width: calc(10ch + 10px); flex-basis: calc(10ch + 10px);
+    width: calc(6ch + 10px); flex-basis: calc(6ch + 10px);
   }
   #tm-video-controls-lite .state[data-readout="dimensions"] {
     width: calc(10ch + 10px); flex-basis: calc(10ch + 10px);
   }
   #tm-video-controls-lite .state[data-readout="area"] {
-    width: calc(11ch + 10px); flex-basis: calc(11ch + 10px);
+    width: calc(6ch + 10px); flex-basis: calc(6ch + 10px);
   }
   #tm-video-controls-lite .tracks span {
     width: calc(5ch + 10px); flex: 0 0 calc(5ch + 10px);
