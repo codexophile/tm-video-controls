@@ -93,6 +93,7 @@ const SETTINGS_DEFAULTS = Object.freeze({
   position: { left: 12, top: 100 },
 });
 const MEDIA_SELECTOR = 'video, audio, [data-video-controls-media]';
+const MIN_VIDEO_DIMENSION = 64;
 const MEDIA_EVENTS = [
   'play',
   'playing',
@@ -424,7 +425,15 @@ function registerMedia(media) {
         eventName === 'play' ||
         eventName === 'playing' ||
         eventName === 'pause' ||
-        eventName === 'ended'
+        eventName === 'ended' ||
+        eventName === 'loadedmetadata' ||
+        eventName === 'loadeddata' ||
+        eventName === 'durationchange' ||
+        eventName === 'canplay' ||
+        eventName === 'resize' ||
+        eventName === 'emptied' ||
+        eventName === 'abort' ||
+        eventName === 'error'
       ) {
         scheduleSelection();
       } else {
@@ -433,6 +442,31 @@ function registerMedia(media) {
     });
   }
   scheduleSelection();
+}
+
+/**
+ * Checks that a media element has usable metadata and is not known to be unplayable.
+ * @param {HTMLMediaElement} media Media element to validate.
+ * @returns {boolean} Whether the media can be considered for active selection.
+ * @example
+ * if (isEligibleMedia(video)) selectActiveMedia();
+ */
+function isEligibleMedia(media) {
+  if (
+    !media.isConnected ||
+    media.error ||
+    media.networkState === HTMLMediaElement.NETWORK_NO_SOURCE ||
+    media.readyState < HTMLMediaElement.HAVE_METADATA ||
+    !(media.duration > 0)
+  ) {
+    return false;
+  }
+
+  return (
+    !(media instanceof HTMLVideoElement) ||
+    (media.videoWidth >= MIN_VIDEO_DIMENSION &&
+      media.videoHeight >= MIN_VIDEO_DIMENSION)
+  );
 }
 
 /**
@@ -537,8 +571,9 @@ function selectActiveMedia() {
   for (const media of discoveredMedia) {
     if (!media.isConnected) discoveredMedia.delete(media);
   }
-  if (panelHost) panelHost.hidden = discoveredMedia.size === 0;
-  const ranked = [...discoveredMedia].sort((first, second) =>
+  const eligibleMedia = [...discoveredMedia].filter(isEligibleMedia);
+  if (panelHost) panelHost.hidden = eligibleMedia.length === 0;
+  const ranked = eligibleMedia.sort((first, second) =>
     comparePriority(rankMedia(second), rankMedia(first)),
   );
   const nextMedia = ranked[0] ?? null;
