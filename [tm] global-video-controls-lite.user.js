@@ -1277,11 +1277,8 @@ function renderTelemetryReadouts(telemetry) {
  * window.setInterval(samplePlaybackTelemetry, 500);
  */
 function samplePlaybackTelemetry() {
-  const video =
-    activeMedia instanceof HTMLVideoElement ? activeMedia : null;
-  const telemetry = activeMedia
-    ? getMediaTelemetryState(activeMedia)
-    : null;
+  const video = activeMedia instanceof HTMLVideoElement ? activeMedia : null;
+  const telemetry = activeMedia ? getMediaTelemetryState(activeMedia) : null;
   if (
     !video ||
     video.paused ||
@@ -1336,8 +1333,7 @@ function samplePlaybackTelemetry() {
   telemetry.samples.push({ duration, frameRate, bitrate });
 
   let excessDuration =
-    telemetry.samples.reduce((total, sample) => total + sample.duration, 0) -
-    5;
+    telemetry.samples.reduce((total, sample) => total + sample.duration, 0) - 5;
   while (excessDuration > 0 && telemetry.samples.length) {
     const oldestSample = telemetry.samples[0];
     if (oldestSample.duration <= excessDuration) {
@@ -2026,37 +2022,41 @@ const PANEL_MARKUP = `
       <span class="source">Source <b data-readout="source">—</b></span>
     </div>
     <div class="controls">
-      <button type="button" data-action="play" data-requires-media title="Play / pause (K or middle-click)">▶</button>
-      <button type="button" data-action="restart" data-requires-media title="Restart">↺</button>
-      <button type="button" data-action="seek-back-large" data-requires-media title="Back 60 seconds">−60</button>
-      <button type="button" data-action="seek-back" data-requires-media title="Back 5 seconds">−5</button>
-      <button type="button" data-action="seek-forward" data-requires-media title="Forward 5 seconds">+5</button>
-      <button type="button" data-action="seek-forward-large" data-requires-media title="Forward 60 seconds">+60</button>
-      <button type="button" data-action="frame-back" data-requires-media title="Previous frame">⇤</button>
-      <button type="button" data-action="frame-forward" data-requires-media title="Next frame">⇥</button>
-      <button type="button" data-action="set-a" data-requires-media title="Set A marker ([)">A</button>
-      <button type="button" data-action="set-b" data-requires-media title="Set B marker (])">B</button>
-      <button type="button" data-action="reset-ab" data-requires-media title="Clear A-B markers (\\)">A-B ×</button>
-      <button type="button" data-action="rate" data-requires-media title="Toggle 1× / fast rate (Z)">1× / 3×</button>
-      <label class="inline">Fast <input type="number" min="0.1" max="16" step="0.1" data-setting="fast-rate"></label>
-      <label class="inline"><input type="checkbox" data-control="loop"> Loop</label>
-      <button type="button" data-action="mute" data-requires-media title="Mute / unmute (M)">🔊</button>
-      <button type="button" data-action="scroll" data-requires-media title="Scroll active media into view">⌖</button>
-      <button type="button" data-action="rotate-left" data-requires-media title="Rotate 90° anticlockwise">⭯</button>
-      <button type="button" data-action="rotate-right" data-requires-media title="Rotate 90° clockwise">⭮</button>
-      <button type="button" data-action="fullscreen" data-requires-media title="Fullscreen">⛶</button>
-      <button type="button" data-action="pip" data-requires-media title="Picture-in-picture">▣</button>
-      <button type="button" data-action="copy-page" title="Copy page URL">📄</button>
-      <button type="button" data-action="copy-source" data-requires-media title="Copy active media URL">🎞</button>
-      <button type="button" data-action="download-frame" data-requires-media title="Download current frame as PNG">📷</button>
-      <button type="button" data-action="copy-frame" data-requires-media title="Copy current frame as PNG">📋</button>
+      <div class="row">
+         <button type="button" data-action="play" data-requires-media title="Play / pause (K or middle-click)">▶</button>
+         <button type="button" data-action="restart" data-requires-media title="Restart">0</button>
+         <button type="button" data-action="seek-back-large" data-requires-media title="Back 60 seconds">−60</button>
+         <button type="button" data-action="seek-back" data-requires-media title="Back 5 seconds">−5</button>
+         <button type="button" data-action="seek-forward" data-requires-media title="Forward 5 seconds">+5</button>
+         <button type="button" data-action="seek-forward-large" data-requires-media title="Forward 60 seconds">+60</button>
+         <button type="button" data-action="frame-back" data-requires-media title="Previous frame">⇤</button>
+         <button type="button" data-action="frame-forward" data-requires-media title="Next frame">⇥</button>
+         <button type="button" data-action="rate" data-requires-media title="Toggle 1× / fast rate (Z)">1× / 3×</button>
+         <button type="button" data-action="mute" data-requires-media title="Mute / unmute (M)">🔊</button>
+      </div>
+      <div class="row">
+         <button type="button" data-action="set-a" data-requires-media title="Set A marker ([)">A</button>
+         <button type="button" data-action="set-b" data-requires-media title="Set B marker (])">B</button>
+         <button type="button" data-action="reset-ab" data-requires-media title="Clear A-B markers (\\)">A-B ×</button>
+         <label class="inline">Fast <input type="number" min="0.1" max="16" step="0.1" data-setting="fast-rate"></label>
+         <label class="inline"><input type="checkbox" data-control="loop"> Loop</label>
+         <button type="button" data-action="scroll" data-requires-media title="Scroll active media into view">⌖</button>
+         <button type="button" data-action="rotate-left" data-requires-media title="Rotate 90° anticlockwise">⭯</button>
+         <button type="button" data-action="rotate-right" data-requires-media title="Rotate 90° clockwise">⭮</button>
+         <button type="button" data-action="fullscreen" data-requires-media title="Fullscreen">⛶</button>
+         <button type="button" data-action="pip" data-requires-media title="Picture-in-picture">▣</button>
+         <button type="button" data-action="copy-page" title="Copy page URL">📄</button>
+         <button type="button" data-action="copy-source" data-requires-media title="Copy active media URL">🎞</button>
+         <button type="button" data-action="download-frame" data-requires-media title="Download current frame as PNG">📷</button>
+         <button type="button" data-action="copy-frame" data-requires-media title="Copy current frame as PNG">📋</button>
+      </div>
     </div>
     <div class="seekbar">
       <input type="range" min="0" max="100" step="0.01" value="0" data-control="progress" aria-label="Playback position">
-      <label class="inline">Low volume
+      <label class="inline">L
         <input type="range" min="0" max="0.25" step="0.001" value="0" data-control="volume-low" data-volume-slider>
       </label>
-      <label class="inline">Extended volume
+      <label class="inline">E
         <input type="range" min="0.25" max="1" step="0.001" value="0.25" data-control="volume-high" data-volume-slider>
       </label>
     </div>
@@ -2097,7 +2097,7 @@ const PANEL_STYLES = `
   :host([hidden]) { display: none !important; }
   #tm-video-controls-lite {
     position: fixed; z-index: 2147483646; left: 12px; top: 100px;
-    box-sizing: border-box; max-width: min(96vw, 900px); padding: 7px;
+    box-sizing: border-box; max-width: min(96vw, 430px); padding: 7px;
     color: #f4f7fb; background: #203246; border: 1px solid #4f6c85;
     border-radius: 8px; box-shadow: 0 4px 18px #0008;
     font: 12px/1.4 system-ui, sans-serif; opacity: .88; pointer-events: auto;
@@ -2105,8 +2105,13 @@ const PANEL_STYLES = `
   #tm-video-controls-lite:hover, #tm-video-controls-lite:focus-within { opacity: 1; }
   #tm-video-controls-lite * { box-sizing: border-box; }
   #tm-video-controls-lite [data-role="header"], #tm-video-controls-lite .summary,
-  #tm-video-controls-lite .controls, #tm-video-controls-lite .seekbar {
+  #tm-video-controls-lite .controls .row, #tm-video-controls-lite .seekbar {
     display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  }
+  #tm-video-controls-lite .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
   }
   #tm-video-controls-lite [data-role="header"] { cursor: move; padding-bottom: 4px; }
   #tm-video-controls-lite [data-role="header"] > * { cursor: auto; }
@@ -2125,7 +2130,7 @@ const PANEL_STYLES = `
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   #tm-video-controls-lite .state[data-state="active"] {
-    width: calc(8ch + 10px); flex: 0 0 calc(8ch + 10px);
+    width: calc(4ch + 10px); flex: 0 0 calc(4ch + 10px);
   }
   #tm-video-controls-lite .state[data-state="ready"],
   #tm-video-controls-lite .state[data-state="network"],
