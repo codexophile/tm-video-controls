@@ -8,6 +8,8 @@ The lite control panel and its stylesheet live in an open Shadow DOM root, isola
 
 The lite script discovers page `<video>` and `<audio>` elements as the page changes, then chooses one active item in this order: playing, visible in the viewport, highest paint order, CSS `z-index`, and displayed area. It ignores media without loaded metadata, media reporting a source error or no source, and media with a zero or unavailable duration; live media with an infinite duration remains eligible. Videos must report at least 64 pixels in both intrinsic dimensions, which filters out tracking pixels and tiny thumbnails. Eligibility is reevaluated as media readiness, duration, and error state change. A custom player can opt in by adding `data-video-controls-media` to its host and exposing its native `HTMLMediaElement` as a `mediaElement`, `video`, or `audio` property. Open or closed Shadow DOM and cross-frame media are intentionally not traversed. For example, on a page with no recognized media or only ineligible media, the panel remains hidden; once a recognized item becomes eligible, the panel appears, and it hides again when no eligible media remains.
 
+Track badges in the panel header appear only when there is at least one text track or more than one audio or video track. Audio and video counts depend on the browser exposing their track collections; when unavailable, those badges are omitted.
+
 Example custom-player integration:
 
 ```html

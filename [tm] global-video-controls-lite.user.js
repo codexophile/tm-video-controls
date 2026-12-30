@@ -1152,14 +1152,31 @@ function renderPanel() {
   query('[data-readout="area"]').textContent = video
     ? formatVideoArea(video)
     : '—';
-  query('[data-track="text"]').textContent =
-    `T ${media?.textTracks?.length ?? 0}`;
-  const mediaWithAudioTracks = media
-    ? /** @type {HTMLMediaElement & {audioTracks?: {length: number}}} */ (media)
+  const textTrackCount = media?.textTracks?.length ?? 0;
+  query('[data-track="text"]').textContent = `T ${textTrackCount}`;
+  const mediaWithTracks = media
+    ? /** @type {HTMLMediaElement & {
+        audioTracks?: {length: number},
+        videoTracks?: {length: number}
+      }} */ (media)
     : null;
-  const audioTrackCount = mediaWithAudioTracks?.audioTracks?.length ?? '—';
-  query('[data-track="audio"]').textContent = `A ${audioTrackCount}`;
-  query('[data-track="video"]').textContent = `V ${video?.videoWidth ? 1 : 0}`;
+  const audioTrackCount = mediaWithTracks?.audioTracks?.length ?? null;
+  const videoTrackCount = video
+    ? mediaWithTracks?.videoTracks?.length ?? null
+    : null;
+  query('[data-track="audio"]').textContent =
+    `A ${audioTrackCount ?? '—'}`;
+  query('[data-track="video"]').textContent =
+    `V ${videoTrackCount ?? '—'}`;
+  query('[data-track="text"]').hidden = textTrackCount === 0;
+  query('[data-track="audio"]').hidden =
+    audioTrackCount === null || audioTrackCount <= 1;
+  query('[data-track="video"]').hidden =
+    videoTrackCount === null || videoTrackCount <= 1;
+  query('[data-state="tracks"]').hidden =
+    textTrackCount === 0 &&
+    (audioTrackCount === null || audioTrackCount <= 1) &&
+    (videoTrackCount === null || videoTrackCount <= 1);
   query('[data-state="tracks"]').title =
     'Text, audio, and video tracks reported by the browser (some browsers omit audioTracks/videoTracks).';
 
@@ -2031,17 +2048,12 @@ const PANEL_MARKUP = `
       <span class="state" data-readout="bitrate" title="Estimated bitrate in kilobits per second">—</span>
       <span class="state" data-readout="dimensions">—</span>
       <span class="state" data-readout="area" title="Displayed video area as a percentage of source video area">—</span>
-      <button type="button" data-action="time-details" title="Show playback time details">Time progress</button>
-      <label class="inline"><input type="checkbox" data-setting="auto-hide"> Auto-hide</label>
-      <button type="button" data-action="attach" aria-pressed="false" title="Attach the panel to the selected page element">Attach</button>
-    </header>
-    <div class="summary">
-      <span class="tracks" data-state="tracks">
-        <span data-track="text">T 0</span>
-        <span data-track="audio">A —</span>
-        <span data-track="video">V 0</span>
+      <span class="tracks" data-state="tracks" hidden>
+         <span data-track="text" hidden>T 0</span>
+         <span data-track="audio" hidden>A —</span>
+         <span data-track="video" hidden>V —</span>
       </span>
-    </div>
+    </header>
     <div class="details" data-role="time-details" hidden>
       <span class="source">Source <b data-readout="source">—</b></span>
     </div>
@@ -2073,6 +2085,7 @@ const PANEL_MARKUP = `
          <button type="button" data-action="copy-source" data-requires-media title="Copy active media URL">🎞</button>
          <button type="button" data-action="download-frame" data-requires-media title="Download current frame as PNG">📷</button>
          <button type="button" data-action="copy-frame" data-requires-media title="Copy current frame as PNG">📋</button>
+         <button type="button" data-action="time-details" title="Show playback time details">+</button>
       </div>
     </div>
     <div class="media-readouts">
@@ -2096,6 +2109,8 @@ const PANEL_MARKUP = `
     </div>
     <details class="settings">
       <summary>Settings</summary>
+      <label class="inline"><input type="checkbox" data-setting="auto-hide"> Auto-hide</label>
+      <button type="button" data-action="attach" aria-pressed="false" title="Attach the panel to the selected page element">Attach</button>
       <label>Small seek (seconds) <input type="number" min="0.1" step="0.1" data-setting="small-step"></label>
       <label>Large seek (seconds) <input type="number" min="0.1" step="1" data-setting="large-step"></label>
       <label>Attach selector <input type="text" placeholder=".video-player" data-setting="attach-selector"></label>
@@ -2187,6 +2202,8 @@ const PANEL_STYLES = `
   #tm-video-controls-lite .tracks span {
     width: calc(5ch + 10px); flex: 0 0 calc(5ch + 10px);
   }
+  #tm-video-controls-lite .tracks[hidden],
+  #tm-video-controls-lite .tracks span[hidden] { display: none; }
   #tm-video-controls-lite .state.good { background: #67ce8b; }
   #tm-video-controls-lite .state.bad { color: white; background: #d84c4c; }
   #tm-video-controls-lite button, #tm-video-controls-lite input,
@@ -2213,6 +2230,7 @@ const PANEL_STYLES = `
   #tm-video-controls-lite input[data-control="volume"] { width: 110px; }
   #tm-video-controls-lite .inline { display: inline-flex; align-items: center; gap: 3px; }
   #tm-video-controls-lite .details { display: flex; flex-wrap: wrap; gap: 10px; padding: 5px; background: #172736; }
+  #tm-video-controls-lite .details[hidden] { display: none; }
   #tm-video-controls-lite .details .source { max-width: 100%; overflow-wrap: anywhere; }
   #tm-video-controls-lite .settings { margin-top: 4px; }
   #tm-video-controls-lite .settings summary { cursor: pointer; }
