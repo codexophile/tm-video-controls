@@ -1137,16 +1137,12 @@ function renderPanel() {
     );
     query('[data-action="mute"]').textContent = media.muted ? '🔇' : '🔊';
     query('[data-readout="duration"]').textContent = formatTime(media.duration);
-    query('[data-readout="position"]').textContent = formatTime(
-      media.currentTime,
-    );
     query('[data-readout="rate-details"]').textContent =
       `${media.playbackRate.toFixed(2)}×`;
     query('[data-readout="source"]').textContent =
       media.currentSrc || 'No source URL';
   } else {
     query('[data-readout="duration"]').textContent = '—';
-    query('[data-readout="position"]').textContent = '—';
     query('[data-readout="rate-details"]').textContent = '—';
     query('[data-readout="source"]').textContent = '—';
   }
@@ -2005,10 +2001,6 @@ const PANEL_MARKUP = `
       <button type="button" data-action="attach" aria-pressed="false" title="Attach the panel to the selected page element">Attach</button>
     </header>
     <div class="summary">
-      <span data-readout="progress">0.0%</span>
-      <span data-readout="elapsed">—</span>
-      <span data-readout="remaining">—</span>
-      <span data-readout="adjusted-remaining"></span>
       <span class="tracks" data-state="tracks">
         <span data-track="text">T 0</span>
         <span data-track="audio">A —</span>
@@ -2016,19 +2008,16 @@ const PANEL_MARKUP = `
       </span>
     </div>
     <div class="details" data-role="time-details" hidden>
-      <span>Position <b data-readout="position">—</b></span>
-      <span>Duration <b data-readout="duration">—</b></span>
-      <span>Rate <b data-readout="rate-details">—</b></span>
       <span class="source">Source <b data-readout="source">—</b></span>
     </div>
     <div class="controls">
       <div class="row">
          <button type="button" data-action="play" data-requires-media title="Play / pause (K or middle-click)">▶</button>
          <button type="button" data-action="restart" data-requires-media title="Restart">0</button>
-         <button type="button" data-action="seek-back-large" data-requires-media title="Back 60 seconds">−60</button>
-         <button type="button" data-action="seek-back" data-requires-media title="Back 5 seconds">−5</button>
-         <button type="button" data-action="seek-forward" data-requires-media title="Forward 5 seconds">+5</button>
-         <button type="button" data-action="seek-forward-large" data-requires-media title="Forward 60 seconds">+60</button>
+         <button type="button" data-action="seek-back-large" data-requires-media title="Back 60 seconds">🡸</button>
+         <button type="button" data-action="seek-back" data-requires-media title="Back 5 seconds">🡠</button>
+         <button type="button" data-action="seek-forward" data-requires-media title="Forward 5 seconds">🡢</button>
+         <button type="button" data-action="seek-forward-large" data-requires-media title="Forward 60 seconds">🡺</button>
          <button type="button" data-action="frame-back" data-requires-media title="Previous frame">⇤</button>
          <button type="button" data-action="frame-forward" data-requires-media title="Next frame">⇥</button>
          <button type="button" data-action="rate" data-requires-media title="Toggle 1× / fast rate (Z)">1× / 3×</button>
@@ -2051,14 +2040,24 @@ const PANEL_MARKUP = `
          <button type="button" data-action="copy-frame" data-requires-media title="Copy current frame as PNG">📋</button>
       </div>
     </div>
+    <div class="media-readouts">
+      <span data-readout="progress">0.0%</span>
+      <span data-readout="elapsed">—</span>
+      <span data-readout="remaining">—</span>
+      <span data-readout="adjusted-remaining"></span>
+      <span><b data-readout="duration">—</b></span>
+      <span>Rate <b data-readout="rate-details">—</b></span>
+    </div>
     <div class="seekbar">
-      <input type="range" min="0" max="100" step="0.01" value="0" data-control="progress" aria-label="Playback position">
-      <label class="inline">L
-        <input type="range" min="0" max="0.25" step="0.001" value="0" data-control="volume-low" data-volume-slider>
-      </label>
-      <label class="inline">E
-        <input type="range" min="0.25" max="1" step="0.001" value="0.25" data-control="volume-high" data-volume-slider>
-      </label>
+      <div class="seekbar-controls">
+        <input type="range" min="0" max="100" step="0.01" value="0" data-control="progress" aria-label="Playback position">
+        <label class="inline">L
+          <input type="range" min="0" max="0.25" step="0.001" value="0" data-control="volume-low" data-volume-slider>
+        </label>
+        <label class="inline">E
+          <input type="range" min="0.25" max="1" step="0.001" value="0.25" data-control="volume-high" data-volume-slider>
+        </label>
+      </div>
     </div>
     <details class="settings">
       <summary>Settings</summary>
@@ -2105,7 +2104,8 @@ const PANEL_STYLES = `
   #tm-video-controls-lite:hover, #tm-video-controls-lite:focus-within { opacity: 1; }
   #tm-video-controls-lite * { box-sizing: border-box; }
   #tm-video-controls-lite [data-role="header"], #tm-video-controls-lite .summary,
-  #tm-video-controls-lite .controls .row, #tm-video-controls-lite .seekbar {
+  #tm-video-controls-lite .controls .row, #tm-video-controls-lite .seekbar,
+  #tm-video-controls-lite .seekbar-controls {
     display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
   }
   #tm-video-controls-lite .controls {
@@ -2120,7 +2120,7 @@ const PANEL_STYLES = `
     color: #182631; background: #e5b93f; font-weight: 650;
   }
   #tm-video-controls-lite .state, #tm-video-controls-lite .tracks span,
-  #tm-video-controls-lite .summary [data-readout],
+  #tm-video-controls-lite .media-readouts [data-readout],
   #tm-video-controls-lite .details b[data-readout]:not([data-readout="source"]),
   #tm-video-controls-lite button[data-action="play"],
   #tm-video-controls-lite button[data-action="rate"],
@@ -2169,8 +2169,12 @@ const PANEL_STYLES = `
   #tm-video-controls-lite input[type="range"] { accent-color: #4cb4e8; }
   #tm-video-controls-lite .summary { padding: 3px 0; }
   #tm-video-controls-lite .tracks { margin-left: auto; display: flex; gap: 3px; }
-  #tm-video-controls-lite .seekbar { margin-top: 4px; }
-  #tm-video-controls-lite input[data-control="progress"] { flex: 1 1 100%; min-width: 200px; }
+  #tm-video-controls-lite .seekbar { margin-top: 4px; align-items: flex-start; }
+  #tm-video-controls-lite .media-readouts {
+    display: flex; flex-direction: row; flex: 0 0 auto; gap: 2px;
+  }
+  #tm-video-controls-lite .seekbar-controls { flex: 1 1 200px; min-width: 200px; }
+  #tm-video-controls-lite input[data-control="progress"] { flex: 1 1 100%; width: 100%; min-width: 200px; }
   #tm-video-controls-lite input[data-control="volume"] { width: 110px; }
   #tm-video-controls-lite .inline { display: inline-flex; align-items: center; gap: 3px; }
   #tm-video-controls-lite .details { display: flex; flex-wrap: wrap; gap: 10px; padding: 5px; background: #172736; }
@@ -2179,14 +2183,20 @@ const PANEL_STYLES = `
   #tm-video-controls-lite .settings summary { cursor: pointer; }
   #tm-video-controls-lite .settings label { display: inline-flex; align-items: center; gap: 4px; margin: 3px 7px 3px 0; }
   #tm-video-controls-lite .settings p { margin: 4px 0; color: #cfdae4; }
-  #tm-video-controls-lite .summary [data-readout] {
+  #tm-video-controls-lite .media-readouts [data-readout] {
     display: inline-block; width: calc(10ch + 10px); flex: 0 0 calc(10ch + 10px);
   }
-  #tm-video-controls-lite .summary [data-readout="progress"] {
+  #tm-video-controls-lite .media-readouts [data-readout="progress"] {
     width: calc(7ch + 10px); flex-basis: calc(7ch + 10px);
   }
-  #tm-video-controls-lite .summary [data-readout="adjusted-remaining"] {
+  #tm-video-controls-lite .media-readouts [data-readout="adjusted-remaining"] {
     width: calc(22ch + 10px); flex-basis: calc(22ch + 10px);
+  }
+  #tm-video-controls-lite .media-readouts b[data-readout] {
+    display: inline-block; width: calc(10ch + 10px);
+  }
+  #tm-video-controls-lite .media-readouts b[data-readout="rate-details"] {
+    width: calc(7ch + 10px);
   }
   #tm-video-controls-lite .details b[data-readout]:not([data-readout="source"]) {
     display: inline-block; width: calc(10ch + 10px);
