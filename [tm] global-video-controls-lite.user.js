@@ -1238,8 +1238,7 @@ function renderPanel() {
   }
   const muteButton = query('[data-action="mute"]');
   const isMuted = Boolean(media?.muted);
-  muteButton.querySelector('[data-icon="muted"]').hidden = !isMuted;
-  muteButton.querySelector('[data-icon="unmuted"]').hidden = isMuted;
+  muteButton.dataset.muteState = isMuted ? 'muted' : 'unmuted';
   muteButton.setAttribute('aria-label', isMuted ? 'Unmute' : 'Mute');
 }
 
@@ -2171,9 +2170,9 @@ const PANEL_MARKUP = `
            <svg data-rate-icon="slow" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M7 10a5 4 0 0 1 10 0v2a5 4 0 0 1-10 0zM9 8.5 12 12l3-3.5M12 12v4M7 11H4m3 3-1 2m11-5h2m-2 3 1 2M17 10h2a2 2 0 1 1-1.5 3.3"/></svg>
            <svg data-rate-icon="fast" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M8 13c0-2.8 1.8-4.5 4.5-4.5S17 10 17 13v1a4.5 4.5 0 0 1-9 0zM10.3 8.8C8.5 5 8.6 2 10 2s2.5 3.3 2.7 6m1.3.2c0-4.3 1.3-6.5 2.5-6 1.4.6.4 4.6-.1 6.2M8 13H6m11 0h2M9.5 17 8 19m6.5-2 1.5 2"/><circle cx="14" cy="11.5" r=".5"/></svg>
          </button>
-         <button type="button" data-action="mute" data-requires-media title="Mute / unmute (M)" aria-label="Mute">
+         <button type="button" data-action="mute" data-mute-state="unmuted" data-requires-media title="Mute / unmute (M)" aria-label="Mute">
            <svg data-icon="unmuted" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4zM16 9a5 5 0 0 1 0 6m2-8a8 8 0 0 1 0 10"/></svg>
-           <svg data-icon="muted" aria-hidden="true" focusable="false" viewBox="0 0 24 24" hidden><path d="M4 10v4h4l5 4V6l-5 4H4zm13-1 5 6m0-6-5 6"/></svg>
+           <svg data-icon="muted" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4zm13-1 5 6m0-6-5 6"/></svg>
          </button>
       </div>
       <div class="row">
@@ -2350,10 +2349,13 @@ const PANEL_STYLES = `
     fill: none; stroke: currentColor; stroke-linecap: round;
     stroke-linejoin: round; stroke-width: 1.8;
   }
-  #tm-video-controls-lite button[data-action="rate"] > svg { display: none; }
+  #tm-video-controls-lite button[data-action="rate"] > svg,
+  #tm-video-controls-lite button[data-action="mute"] > svg { display: none; }
   #tm-video-controls-lite button[data-action="rate"][data-rate-state="normal"] > svg[data-rate-icon="normal"],
   #tm-video-controls-lite button[data-action="rate"][data-rate-state="slow"] > svg[data-rate-icon="slow"],
-  #tm-video-controls-lite button[data-action="rate"][data-rate-state="fast"] > svg[data-rate-icon="fast"] {
+  #tm-video-controls-lite button[data-action="rate"][data-rate-state="fast"] > svg[data-rate-icon="fast"],
+  #tm-video-controls-lite button[data-action="mute"][data-mute-state="unmuted"] > svg[data-icon="unmuted"],
+  #tm-video-controls-lite button[data-action="mute"][data-mute-state="muted"] > svg[data-icon="muted"] {
     display: block;
   }
   #tm-video-controls-lite button:hover:not(:disabled) { background: #479ac5; }
