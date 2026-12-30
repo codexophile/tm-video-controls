@@ -1998,6 +1998,37 @@ const PANEL_STYLES = `
     display: inline-block; padding: 2px 5px; border-radius: 4px;
     color: #182631; background: #e5b93f; font-weight: 650;
   }
+  #tm-video-controls-lite .state, #tm-video-controls-lite .tracks span,
+  #tm-video-controls-lite .summary [data-readout],
+  #tm-video-controls-lite .details b[data-readout]:not([data-readout="source"]),
+  #tm-video-controls-lite button[data-action="play"],
+  #tm-video-controls-lite button[data-action="rate"],
+  #tm-video-controls-lite button[data-action="mute"] {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-variant-numeric: tabular-nums; text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #tm-video-controls-lite .state { width: calc(8ch + 10px); flex: 0 0 calc(8ch + 10px); }
+  #tm-video-controls-lite .state[data-state="ready"],
+  #tm-video-controls-lite .state[data-state="network"],
+  #tm-video-controls-lite .state[data-state="error"] {
+    width: calc(2ch + 10px); flex-basis: calc(2ch + 10px);
+  }
+  #tm-video-controls-lite .state[data-readout="fps"] {
+    width: calc(9ch + 10px); flex-basis: calc(9ch + 10px);
+  }
+  #tm-video-controls-lite .state[data-readout="bitrate"] {
+    width: calc(10ch + 10px); flex-basis: calc(10ch + 10px);
+  }
+  #tm-video-controls-lite .state[data-readout="dimensions"] {
+    width: calc(10ch + 10px); flex-basis: calc(10ch + 10px);
+  }
+  #tm-video-controls-lite .state[data-readout="area"] {
+    width: calc(11ch + 10px); flex-basis: calc(11ch + 10px);
+  }
+  #tm-video-controls-lite .tracks span {
+    width: calc(5ch + 10px); flex: 0 0 calc(5ch + 10px);
+  }
   #tm-video-controls-lite .state.good { background: #67ce8b; }
   #tm-video-controls-lite .state.bad { color: white; background: #d84c4c; }
   #tm-video-controls-lite button, #tm-video-controls-lite input,
@@ -2025,6 +2056,28 @@ const PANEL_STYLES = `
   #tm-video-controls-lite .settings summary { cursor: pointer; }
   #tm-video-controls-lite .settings label { display: inline-flex; align-items: center; gap: 4px; margin: 3px 7px 3px 0; }
   #tm-video-controls-lite .settings p { margin: 4px 0; color: #cfdae4; }
+  #tm-video-controls-lite .summary [data-readout] {
+    display: inline-block; width: calc(10ch + 10px); flex: 0 0 calc(10ch + 10px);
+  }
+  #tm-video-controls-lite .summary [data-readout="progress"] {
+    width: calc(7ch + 10px); flex-basis: calc(7ch + 10px);
+  }
+  #tm-video-controls-lite .summary [data-readout="adjusted-remaining"] {
+    width: calc(22ch + 10px); flex-basis: calc(22ch + 10px);
+  }
+  #tm-video-controls-lite .details b[data-readout]:not([data-readout="source"]) {
+    display: inline-block; width: calc(10ch + 10px);
+  }
+  #tm-video-controls-lite .details b[data-readout="rate-details"] {
+    width: calc(7ch + 10px);
+  }
+  #tm-video-controls-lite button[data-action="rate"] {
+    width: calc(9ch + 14px); flex: 0 0 calc(9ch + 14px);
+  }
+  #tm-video-controls-lite button[data-action="play"],
+  #tm-video-controls-lite button[data-action="mute"] {
+    width: calc(3ch + 14px); flex: 0 0 calc(3ch + 14px);
+  }
   #tm-video-controls-lite output { display: none; color: #f5d779; padding-top: 3px; }
   #tm-video-controls-lite output.visible { display: block; }
   #tm-video-controls-lite.auto-hide:not(:hover):not(:focus-within) > :not([data-role="header"]) { display: none; }
