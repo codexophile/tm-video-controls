@@ -462,6 +462,7 @@ function selectActiveMedia() {
   for (const media of discoveredMedia) {
     if (!media.isConnected) discoveredMedia.delete(media);
   }
+  if (panelHost) panelHost.hidden = discoveredMedia.size === 0;
   const ranked = [...discoveredMedia].sort((first, second) =>
     comparePriority(rankMedia(second), rankMedia(first)),
   );
@@ -539,6 +540,7 @@ function scheduleSelection() {
  */
 async function initializePanel() {
   panelHost = document.createElement('div');
+  panelHost.hidden = true;
   const panelShadowRoot = panelHost.attachShadow({ mode: 'open' });
   const stylesheet = document.createElement('style');
   stylesheet.textContent = PANEL_STYLES;
@@ -1789,6 +1791,7 @@ const PANEL_STYLES = `
     display: contents !important; width: auto !important; height: auto !important;
     z-index: auto !important; pointer-events: auto !important;
   }
+  :host([hidden]) { display: none !important; }
   #tm-video-controls-lite {
     position: fixed; z-index: 2147483646; left: 12px; top: 100px;
     box-sizing: border-box; max-width: min(96vw, 900px); padding: 7px;
