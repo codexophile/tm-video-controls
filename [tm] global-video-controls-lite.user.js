@@ -1187,7 +1187,6 @@ function renderPanel() {
     query('[data-control="volume-high"]').value = String(
       Math.max(media.volume, Number(query('[data-control="volume-high"]').min)),
     );
-    query('[data-action="mute"]').textContent = media.muted ? '🔇' : '🔊';
     query('[data-readout="duration"]').textContent = formatTime(media.duration);
     query('[data-readout="rate-details"]').textContent =
       `${media.playbackRate.toFixed(2)}×`;
@@ -1198,6 +1197,11 @@ function renderPanel() {
     query('[data-readout="rate-details"]').textContent = '—';
     query('[data-readout="source"]').textContent = '—';
   }
+  const muteButton = query('[data-action="mute"]');
+  const isMuted = Boolean(media?.muted);
+  muteButton.querySelector('[data-icon="muted"]').hidden = !isMuted;
+  muteButton.querySelector('[data-icon="unmuted"]').hidden = isMuted;
+  muteButton.setAttribute('aria-label', isMuted ? 'Unmute' : 'Mute');
 }
 
 /**
@@ -2059,7 +2063,7 @@ const PANEL_MARKUP = `
     </div>
     <div class="controls">
       <div class="row">
-         <button type="button" data-action="play" data-requires-media title="Play / pause (K or middle-click)">▶</button>
+         <button type="button" data-action="play" data-requires-media title="Play / pause (K or middle-click)">&gt;</button>
          <button type="button" data-action="restart" data-requires-media title="Restart">0</button>
          <button type="button" data-action="seek-back-large" data-requires-media title="Back 60 seconds">🡸</button>
          <button type="button" data-action="seek-back" data-requires-media title="Back 5 seconds">🡠</button>
@@ -2068,7 +2072,10 @@ const PANEL_MARKUP = `
          <button type="button" data-action="frame-back" data-requires-media title="Previous frame">⇤</button>
          <button type="button" data-action="frame-forward" data-requires-media title="Next frame">⇥</button>
          <button type="button" data-action="rate" data-requires-media title="Toggle 1× / fast rate (Z)">1× / 3×</button>
-         <button type="button" data-action="mute" data-requires-media title="Mute / unmute (M)">🔊</button>
+         <button type="button" data-action="mute" data-requires-media title="Mute / unmute (M)" aria-label="Mute">
+           <svg data-icon="unmuted" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4zM16 9a5 5 0 0 1 0 6m2-8a8 8 0 0 1 0 10"/></svg>
+           <svg data-icon="muted" aria-hidden="true" focusable="false" viewBox="0 0 24 24" hidden><path d="M4 10v4h4l5 4V6l-5 4H4zm13-1 5 6m0-6-5 6"/></svg>
+         </button>
       </div>
       <div class="row">
          <button type="button" data-action="set-a" data-requires-media title="Set A marker ([)">A</button>
@@ -2081,10 +2088,18 @@ const PANEL_MARKUP = `
          <button type="button" data-action="rotate-right" data-requires-media title="Rotate 90° clockwise">⭮</button>
          <button type="button" data-action="fullscreen" data-requires-media title="Fullscreen">⛶</button>
          <button type="button" data-action="pip" data-requires-media title="Picture-in-picture">▣</button>
-         <button type="button" data-action="copy-page" title="Copy page URL">📄</button>
-         <button type="button" data-action="copy-source" data-requires-media title="Copy active media URL">🎞</button>
-         <button type="button" data-action="download-frame" data-requires-media title="Download current frame as PNG">📷</button>
-         <button type="button" data-action="copy-frame" data-requires-media title="Copy current frame as PNG">📋</button>
+         <button type="button" data-action="copy-page" title="Copy page URL" aria-label="Copy page URL">
+           <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 13h6m-6 4h6"/></svg>
+         </button>
+         <button type="button" data-action="copy-source" data-requires-media title="Copy active media URL" aria-label="Copy active media URL">
+           <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14m10-14v14M3 9h4m-4 6h4m10-6h4m-4 6h4"/></svg>
+         </button>
+         <button type="button" data-action="download-frame" data-requires-media title="Download current frame as PNG" aria-label="Download current frame as PNG">
+           <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="4"/></svg>
+         </button>
+         <button type="button" data-action="copy-frame" data-requires-media title="Copy current frame as PNG" aria-label="Copy current frame as PNG">
+           <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg>
+         </button>
          <button type="button" data-action="time-details" title="Show playback time details">+</button>
       </div>
     </div>
@@ -2213,6 +2228,11 @@ const PANEL_STYLES = `
   #tm-video-controls-lite button {
     min-height: 25px; padding: 3px 7px; border: 0; border-radius: 4px;
     background: #347da5; cursor: pointer;
+  }
+  #tm-video-controls-lite button > svg {
+    display: block; width: 16px; height: 16px;
+    fill: none; stroke: currentColor; stroke-linecap: round;
+    stroke-linejoin: round; stroke-width: 1.8;
   }
   #tm-video-controls-lite button:hover:not(:disabled) { background: #479ac5; }
   #tm-video-controls-lite button:disabled { cursor: not-allowed; opacity: .45; }
