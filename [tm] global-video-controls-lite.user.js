@@ -94,6 +94,11 @@ const SETTINGS_DEFAULTS = Object.freeze({
 });
 const MEDIA_SELECTOR = 'video, audio, [data-video-controls-media]';
 const MIN_VIDEO_DIMENSION = 64;
+const TELEMETRY_THRESHOLDS = Object.freeze({
+  frameRate: Object.freeze({ low: 22, high: 60 }),
+  bitrateKbps: Object.freeze({ low: 1000, high: 5000 }),
+  videoAreaPixels: 2073600,
+});
 const MEDIA_EVENTS = [
   'play',
   'playing',
@@ -1120,10 +1125,27 @@ function renderPanel() {
       : '';
   query('[data-action="play"]').textContent =
     media && !media.paused ? '⏸' : '▶';
-  query('[data-action="rate"]').textContent =
-    media && Math.abs(media.playbackRate - 1) > 0.01
-      ? `${media.playbackRate.toFixed(2)}×`
-      : `1× / ${settings.fastRate}×`;
+  const rateButton = query('[data-action="rate"]');
+  const isNormalRate =
+    media && Math.abs(media.playbackRate - 1) < 0.01;
+  const currentRateText = media ? `${media.playbackRate.toFixed(2)}×` : '';
+  const toggleTargetRate = isNormalRate ? `${settings.fastRate}×` : '1×';
+  const activeRateIcon =
+    !media || isNormalRate
+      ? 'normal'
+      : media.playbackRate < 1
+        ? 'slow'
+        : 'fast';
+  rateButton.dataset.rateState = activeRateIcon;
+  rateButton.setAttribute(
+    'aria-label',
+    media
+      ? `${isNormalRate ? 'Normal' : media.playbackRate < 1 ? 'Slow' : 'Fast'} playback rate, ${currentRateText}. Toggle to ${toggleTargetRate}.`
+      : 'Playback rate unavailable',
+  );
+  rateButton.title = media
+    ? `Current playback rate: ${currentRateText}. Click to toggle to ${toggleTargetRate} (Z).`
+    : 'Toggle 1× / fast rate (Z)';
   query('[data-control="loop"]').checked = Boolean(media?.loop);
   query('[data-control="progress"]').disabled = !hasDuration;
   for (const button of controlPanel.querySelectorAll('[data-requires-media]')) {
@@ -1145,13 +1167,32 @@ function renderPanel() {
   query('[data-action="fullscreen"]').disabled = !video;
   query('[data-action="pip"]').disabled =
     !video || typeof video.requestPictureInPicture !== 'function';
-  query('[data-readout="dimensions"]').textContent =
+  const dimensionsReadout = query('[data-readout="dimensions"]');
+  const dimensionsText =
     video?.videoWidth && video.videoHeight
       ? `${video.videoWidth}×${video.videoHeight}`
       : '—';
-  query('[data-readout="area"]').textContent = video
-    ? formatVideoArea(video)
-    : '—';
+  let dimensionsTone = '';
+  if (video?.videoWidth && video.videoHeight) {
+    dimensionsTone =
+      video.videoWidth * video.videoHeight <
+      TELEMETRY_THRESHOLDS.videoAreaPixels
+        ? 'metric-low'
+        : 'metric-high';
+  }
+  updateHeaderReadout(dimensionsReadout, dimensionsText, dimensionsTone);
+  const areaReadout = query('[data-readout="area"]');
+  const areaText = video ? formatVideoArea(video) : '—';
+  const areaPercentage = Number.parseFloat(areaText);
+  updateHeaderReadout(
+    areaReadout,
+    areaText,
+    Number.isFinite(areaPercentage)
+      ? areaPercentage <= 100
+        ? 'good'
+        : 'bad'
+      : '',
+  );
   const textTrackCount = media?.textTracks?.length ?? 0;
   query('[data-track="text"]').textContent = `T ${textTrackCount}`;
   const mediaWithTracks = media
@@ -1162,12 +1203,10 @@ function renderPanel() {
     : null;
   const audioTrackCount = mediaWithTracks?.audioTracks?.length ?? null;
   const videoTrackCount = video
-    ? mediaWithTracks?.videoTracks?.length ?? null
+    ? (mediaWithTracks?.videoTracks?.length ?? null)
     : null;
-  query('[data-track="audio"]').textContent =
-    `A ${audioTrackCount ?? '—'}`;
-  query('[data-track="video"]').textContent =
-    `V ${videoTrackCount ?? '—'}`;
+  query('[data-track="audio"]').textContent = `A ${audioTrackCount ?? '—'}`;
+  query('[data-track="video"]').textContent = `V ${videoTrackCount ?? '—'}`;
   query('[data-track="text"]').hidden = textTrackCount === 0;
   query('[data-track="audio"]').hidden =
     audioTrackCount === null || audioTrackCount <= 1;
@@ -1232,6 +1271,50 @@ function setBadge(badge, text, good = false) {
   badge.textContent = text;
   badge.classList.toggle('good', good);
   badge.classList.toggle('bad', text.startsWith('E') && text !== 'OK');
+}
+
+/**
+ * Updates a header readout's tone and pulses it when its displayed value changes.
+ * @param {HTMLElement} readout Header metric to update.
+ * @param {string} text Value to display.
+ * @param {'' | 'metric-low' | 'metric-regular' | 'metric-high' | 'good' | 'bad'} toneClass Tone class to apply, if any.
+ * @returns {void}
+ * @example
+ * updateHeaderReadout(fpsReadout, '30.0', 'metric-regular');
+ */
+function updateHeaderReadout(readout, text, toneClass) {
+  const valueChanged = readout.textContent !== text;
+  if (valueChanged) {
+    readout.textContent = text;
+    readout.classList.remove('value-changed');
+    void readout.offsetWidth;
+    readout.classList.add('value-changed');
+  }
+
+  for (const className of [
+    'metric-low',
+    'metric-regular',
+    'metric-high',
+    'good',
+    'bad',
+  ]) {
+    readout.classList.toggle(className, className === toneClass);
+  }
+}
+
+/**
+ * Maps a numeric metric to a low, regular, or high color category.
+ * @param {number} value Metric value to categorize.
+ * @param {{low: number, high: number}} thresholds Exclusive lower and upper category boundaries.
+ * @returns {'' | 'metric-low' | 'metric-regular' | 'metric-high'} Metric category class, or empty for invalid values.
+ * @example
+ * const tone = getMetricTone(30, TELEMETRY_THRESHOLDS.frameRate);
+ */
+function getMetricTone(value, thresholds) {
+  if (!Number.isFinite(value)) return '';
+  if (value < thresholds.low) return 'metric-low';
+  if (value < thresholds.high) return 'metric-regular';
+  return 'metric-high';
 }
 
 /**
@@ -1314,10 +1397,22 @@ function resetPlaybackTelemetryBaseline(media) {
  */
 function renderTelemetryReadouts(telemetry) {
   if (!controlPanel) return;
-  controlPanel.querySelector('[data-readout="fps"]').textContent =
-    telemetry.frameRateText;
-  controlPanel.querySelector('[data-readout="bitrate"]').textContent =
-    telemetry.bitrateText;
+  updateHeaderReadout(
+    controlPanel.querySelector('[data-readout="fps"]'),
+    telemetry.frameRateText,
+    getMetricTone(
+      Number(telemetry.frameRateText),
+      TELEMETRY_THRESHOLDS.frameRate,
+    ),
+  );
+  updateHeaderReadout(
+    controlPanel.querySelector('[data-readout="bitrate"]'),
+    telemetry.bitrateText,
+    getMetricTone(
+      Number(telemetry.bitrateText),
+      TELEMETRY_THRESHOLDS.bitrateKbps,
+    ),
+  );
 }
 
 /**
@@ -2050,7 +2145,7 @@ const PANEL_MARKUP = `
       <span class="state good" data-state="error">OK</span>
       <span class="state" data-readout="fps" title="Estimated frame rate in frames per second">—</span>
       <span class="state" data-readout="bitrate" title="Estimated bitrate in kilobits per second">—</span>
-      <span class="state" data-readout="dimensions">—</span>
+      <span class="state" data-readout="dimensions" title="Intrinsic video dimensions; color indicates source pixel area">—</span>
       <span class="state" data-readout="area" title="Displayed video area as a percentage of source video area">—</span>
       <span class="tracks" data-state="tracks" hidden>
          <span data-track="text" hidden>T 0</span>
@@ -2071,7 +2166,11 @@ const PANEL_MARKUP = `
          <button type="button" data-action="seek-forward-large" data-requires-media title="Forward 60 seconds">🡺</button>
          <button type="button" data-action="frame-back" data-requires-media title="Previous frame">⇤</button>
          <button type="button" data-action="frame-forward" data-requires-media title="Next frame">⇥</button>
-         <button type="button" data-action="rate" data-requires-media title="Toggle 1× / fast rate (Z)">1× / 3×</button>
+         <button type="button" data-action="rate" data-rate-state="normal" data-requires-media title="Toggle 1× / fast rate (Z)" aria-label="Playback rate: 1×">
+           <svg data-rate-icon="normal" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9 8l3-2v12m-3 0h6"/></svg>
+           <svg data-rate-icon="slow" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M7 10a5 4 0 0 1 10 0v2a5 4 0 0 1-10 0zM9 8.5 12 12l3-3.5M12 12v4M7 11H4m3 3-1 2m11-5h2m-2 3 1 2M17 10h2a2 2 0 1 1-1.5 3.3"/></svg>
+           <svg data-rate-icon="fast" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M8 13c0-2.8 1.8-4.5 4.5-4.5S17 10 17 13v1a4.5 4.5 0 0 1-9 0zM10.3 8.8C8.5 5 8.6 2 10 2s2.5 3.3 2.7 6m1.3.2c0-4.3 1.3-6.5 2.5-6 1.4.6.4 4.6-.1 6.2M8 13H6m11 0h2M9.5 17 8 19m6.5-2 1.5 2"/><circle cx="14" cy="11.5" r=".5"/></svg>
+         </button>
          <button type="button" data-action="mute" data-requires-media title="Mute / unmute (M)" aria-label="Mute">
            <svg data-icon="unmuted" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4zM16 9a5 5 0 0 1 0 6m2-8a8 8 0 0 1 0 10"/></svg>
            <svg data-icon="muted" aria-hidden="true" focusable="false" viewBox="0 0 24 24" hidden><path d="M4 10v4h4l5 4V6l-5 4H4zm13-1 5 6m0-6-5 6"/></svg>
@@ -2221,6 +2320,23 @@ const PANEL_STYLES = `
   #tm-video-controls-lite .tracks span[hidden] { display: none; }
   #tm-video-controls-lite .state.good { background: #67ce8b; }
   #tm-video-controls-lite .state.bad { color: white; background: #d84c4c; }
+  #tm-video-controls-lite .state.metric-low {
+    color: white; background: #d84c4c;
+  }
+  #tm-video-controls-lite .state.metric-regular {
+    color: #182631; background: #e5b93f;
+  }
+  #tm-video-controls-lite .state.metric-high { background: #67ce8b; }
+  #tm-video-controls-lite .state.value-changed {
+    animation: readout-pulse 450ms ease-out;
+    transform-origin: center;
+  }
+  @keyframes readout-pulse {
+    50% { filter: brightness(1.35); transform: scale(1.08); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #tm-video-controls-lite .state.value-changed { animation-duration: 1ms; }
+  }
   #tm-video-controls-lite button, #tm-video-controls-lite input,
   #tm-video-controls-lite summary {
     color: inherit; font: inherit;
@@ -2233,6 +2349,12 @@ const PANEL_STYLES = `
     display: block; width: 16px; height: 16px;
     fill: none; stroke: currentColor; stroke-linecap: round;
     stroke-linejoin: round; stroke-width: 1.8;
+  }
+  #tm-video-controls-lite button[data-action="rate"] > svg { display: none; }
+  #tm-video-controls-lite button[data-action="rate"][data-rate-state="normal"] > svg[data-rate-icon="normal"],
+  #tm-video-controls-lite button[data-action="rate"][data-rate-state="slow"] > svg[data-rate-icon="slow"],
+  #tm-video-controls-lite button[data-action="rate"][data-rate-state="fast"] > svg[data-rate-icon="fast"] {
+    display: block;
   }
   #tm-video-controls-lite button:hover:not(:disabled) { background: #479ac5; }
   #tm-video-controls-lite button:disabled { cursor: not-allowed; opacity: .45; }
@@ -2278,7 +2400,7 @@ const PANEL_STYLES = `
     width: calc(7ch + 10px);
   }
   #tm-video-controls-lite button[data-action="rate"] {
-    width: calc(9ch + 14px); flex: 0 0 calc(9ch + 14px);
+    width: calc(3ch + 14px); flex: 0 0 calc(3ch + 14px);
   }
   #tm-video-controls-lite button[data-action="play"],
   #tm-video-controls-lite button[data-action="mute"] {
@@ -2287,7 +2409,7 @@ const PANEL_STYLES = `
   #tm-video-controls-lite output { display: none; color: #f5d779; padding-top: 3px; }
   #tm-video-controls-lite output.visible { display: block; }
   #tm-video-controls-lite.auto-hide:not(:hover):not(:focus-within) > :not([data-role="header"]) { display: none; }
-  #tm-video-controls-lite.auto-hide:not(:hover):not(:focus-within) { opacity: .35; }
+  #tm-video-controls-lite.auto-hide:not(:hover):not(:focus-within) { opacity: .5; }
   #tm-video-controls-lite.attached { z-index: 2147483646; width: fit-content; }
 `;
 
