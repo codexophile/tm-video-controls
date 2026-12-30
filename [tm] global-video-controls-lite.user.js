@@ -13,7 +13,6 @@
 // @run-at       document-idle
 // ==/UserScript==
 
-(() => {
 'use strict';
 
 /**
@@ -118,7 +117,10 @@ let activeMedia = null;
 /** @type {HTMLElement | null} */
 let controlPanel = null;
 /** @type {LiteSettings} */
-let settings = { ...SETTINGS_DEFAULTS, position: { ...SETTINGS_DEFAULTS.position } };
+let settings = {
+  ...SETTINGS_DEFAULTS,
+  position: { ...SETTINGS_DEFAULTS.position },
+};
 /** @type {number | null} */
 let repeatStart = null;
 /** @type {number | null} */
@@ -174,7 +176,10 @@ async function loadSettings() {
       storedValue = localValue ? JSON.parse(localValue) : undefined;
     }
   } catch (error) {
-    console.error('[Video Controls Lite] Could not read saved settings.', error);
+    console.error(
+      '[Video Controls Lite] Could not read saved settings.',
+      error,
+    );
   }
 
   settings = normalizeSettings(storedValue);
@@ -200,17 +205,21 @@ function isRecord(value) {
  */
 function normalizeSettings(value) {
   const saved = isRecord(value) ? value : {};
-  const savedPosition =
-    isRecord(saved.position)
-      ? saved.position
-      : {};
+  const savedPosition = isRecord(saved.position) ? saved.position : {};
   const numberInRange = (input, fallback, min, max) => {
     const parsed = Number(input);
-    return Number.isFinite(parsed) ? Math.min(Math.max(parsed, min), max) : fallback;
+    return Number.isFinite(parsed)
+      ? Math.min(Math.max(parsed, min), max)
+      : fallback;
   };
 
   return {
-    fastRate: numberInRange(saved.fastRate, SETTINGS_DEFAULTS.fastRate, 0.1, 16),
+    fastRate: numberInRange(
+      saved.fastRate,
+      SETTINGS_DEFAULTS.fastRate,
+      0.1,
+      16,
+    ),
     smallSeekSeconds: numberInRange(
       saved.smallSeekSeconds,
       SETTINGS_DEFAULTS.smallSeekSeconds,
@@ -225,9 +234,13 @@ function normalizeSettings(value) {
     ),
     autoHide: typeof saved.autoHide === 'boolean' ? saved.autoHide : false,
     shortcutsEnabled:
-      typeof saved.shortcutsEnabled === 'boolean' ? saved.shortcutsEnabled : true,
+      typeof saved.shortcutsEnabled === 'boolean'
+        ? saved.shortcutsEnabled
+        : true,
     autoPauseOnBlur:
-      typeof saved.autoPauseOnBlur === 'boolean' ? saved.autoPauseOnBlur : false,
+      typeof saved.autoPauseOnBlur === 'boolean'
+        ? saved.autoPauseOnBlur
+        : false,
     attached: typeof saved.attached === 'boolean' ? saved.attached : false,
     attachSelector:
       typeof saved.attachSelector === 'string' ? saved.attachSelector : '',
@@ -297,7 +310,13 @@ function resolveMediaElement(element) {
  * discoverMedia(document.body);
  */
 function discoverMedia(root) {
-  if (!(root instanceof Element || root instanceof Document || root instanceof DocumentFragment)) {
+  if (
+    !(
+      root instanceof Element ||
+      root instanceof Document ||
+      root instanceof DocumentFragment
+    )
+  ) {
     return false;
   }
 
@@ -337,12 +356,18 @@ function considerMediaElement(element) {
   }
 
   pendingCustomElements.add(element);
-  void customElements.whenDefined(element.localName).then(() => {
-    const resolvedMedia = resolveMediaElement(element);
-    if (resolvedMedia) registerMedia(resolvedMedia);
-  }).catch(error => {
-    console.error('[Video Controls Lite] Could not resolve a custom media element.', error);
-  });
+  void customElements
+    .whenDefined(element.localName)
+    .then(() => {
+      const resolvedMedia = resolveMediaElement(element);
+      if (resolvedMedia) registerMedia(resolvedMedia);
+    })
+    .catch(error => {
+      console.error(
+        '[Video Controls Lite] Could not resolve a custom media element.',
+        error,
+      );
+    });
   return false;
 }
 
@@ -361,7 +386,11 @@ function registerMedia(media) {
   for (const eventName of MEDIA_EVENTS) {
     media.addEventListener(eventName, () => {
       if (eventName === 'play' || eventName === 'playing') pausedForBlur = null;
-      if (eventName === 'playing' && media === activeMedia && media instanceof HTMLVideoElement) {
+      if (
+        eventName === 'playing' &&
+        media === activeMedia &&
+        media instanceof HTMLVideoElement
+      ) {
         startVideoFrameSampling(media);
       }
       if (
@@ -400,7 +429,11 @@ function isVisibleMedia(element) {
   }
 
   const style = getComputedStyle(element);
-  return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+  return (
+    style.display !== 'none' &&
+    style.visibility !== 'hidden' &&
+    style.opacity !== '0'
+  );
 }
 
 /**
@@ -414,18 +447,29 @@ function isVisibleMedia(element) {
 function rankMedia(media) {
   const visible = isVisibleMedia(media);
   const rect = media.getBoundingClientRect();
-  const centerX = Math.min(Math.max(rect.left + rect.width / 2, 0), window.innerWidth - 1);
-  const centerY = Math.min(Math.max(rect.top + rect.height / 2, 0), window.innerHeight - 1);
+  const centerX = Math.min(
+    Math.max(rect.left + rect.width / 2, 0),
+    window.innerWidth - 1,
+  );
+  const centerY = Math.min(
+    Math.max(rect.top + rect.height / 2, 0),
+    window.innerHeight - 1,
+  );
   const stack = visible ? document.elementsFromPoint(centerX, centerY) : [];
   const paintIndex = stack.findIndex(
     element => element === media || media.contains(element),
   );
   const zIndex = Number.parseInt(getComputedStyle(media).zIndex, 10);
-  const visibleArea =
-    visible
-      ? Math.max(0, Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0)) *
-        Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0))
-      : 0;
+  const visibleArea = visible
+    ? Math.max(
+        0,
+        Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0),
+      ) *
+      Math.max(
+        0,
+        Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0),
+      )
+    : 0;
 
   return [
     Number(!media.paused && !media.ended),
@@ -445,7 +489,11 @@ function rankMedia(media) {
  * candidates.sort((a, b) => comparePriority(rankMedia(b), rankMedia(a)));
  */
 function comparePriority(first, second) {
-  for (let index = 0; index < Math.max(first.length, second.length); index += 1) {
+  for (
+    let index = 0;
+    index < Math.max(first.length, second.length);
+    index += 1
+  ) {
     const difference = (first[index] ?? 0) - (second[index] ?? 0);
     if (difference !== 0) return difference;
   }
@@ -502,7 +550,8 @@ function startVideoFrameSampling(video) {
   const token = ++frameSamplingToken;
   previousVideoFrameTime = null;
   const sampleFrame = (_now, metadata) => {
-    if (token !== frameSamplingToken || video !== activeMedia || video.paused) return;
+    if (token !== frameSamplingToken || video !== activeMedia || video.paused)
+      return;
     const mediaTime = Number(metadata.mediaTime);
     if (previousVideoFrameTime !== null && mediaTime > previousVideoFrameTime) {
       const frameDuration = mediaTime - previousVideoFrameTime;
@@ -550,7 +599,9 @@ async function initializePanel() {
   template.innerHTML = PANEL_MARKUP_POLICY
     ? PANEL_MARKUP_POLICY.createHTML(PANEL_MARKUP)
     : PANEL_MARKUP;
-  controlPanel = /** @type {HTMLElement} */ (template.content.firstElementChild);
+  controlPanel = /** @type {HTMLElement} */ (
+    template.content.firstElementChild
+  );
   panelShadowRoot.append(controlPanel);
   document.documentElement.append(panelHost);
 
@@ -569,29 +620,43 @@ async function initializePanel() {
 function wirePanelControls() {
   if (!controlPanel) return;
   const query = selector => controlPanel.querySelector(selector);
-  const onClick = (selector, callback) => query(selector).addEventListener('click', callback);
+  const onClick = (selector, callback) =>
+    query(selector).addEventListener('click', callback);
 
   onClick('[data-action="play"]', togglePlayPause);
   onClick('[data-action="restart"]', () => seekTo(0));
-  onClick('[data-action="seek-back"]', () => seekBy(-settings.smallSeekSeconds));
-  onClick('[data-action="seek-forward"]', () => seekBy(settings.smallSeekSeconds));
-  onClick('[data-action="seek-back-large"]', () => seekBy(-settings.largeSeekSeconds));
-  onClick('[data-action="seek-forward-large"]', () => seekBy(settings.largeSeekSeconds));
+  onClick('[data-action="seek-back"]', () =>
+    seekBy(-settings.smallSeekSeconds),
+  );
+  onClick('[data-action="seek-forward"]', () =>
+    seekBy(settings.smallSeekSeconds),
+  );
+  onClick('[data-action="seek-back-large"]', () =>
+    seekBy(-settings.largeSeekSeconds),
+  );
+  onClick('[data-action="seek-forward-large"]', () =>
+    seekBy(settings.largeSeekSeconds),
+  );
   onClick('[data-action="frame-back"]', () => stepFrame(-1));
   onClick('[data-action="frame-forward"]', () => stepFrame(1));
   onClick('[data-action="rate"]', togglePlaybackRate);
   onClick('[data-action="set-a"]', setRepeatStart);
   onClick('[data-action="set-b"]', setRepeatEnd);
   onClick('[data-action="reset-ab"]', resetABRepeat);
-  onClick('[data-action="scroll"]', () => activeMedia?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  onClick('[data-action="scroll"]', () =>
+    activeMedia?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+  );
   onClick('[data-action="rotate-left"]', () => rotateMedia(-90));
   onClick('[data-action="rotate-right"]', () => rotateMedia(90));
   onClick('[data-action="fullscreen"]', requestFullscreen);
   onClick('[data-action="pip"]', requestPictureInPicture);
   onClick('[data-action="mute"]', toggleMute);
-  onClick('[data-action="copy-page"]', () => copyText(location.href, 'Page URL copied.'));
+  onClick('[data-action="copy-page"]', () =>
+    copyText(location.href, 'Page URL copied.'),
+  );
   onClick('[data-action="copy-source"]', () => {
-    if (activeMedia?.currentSrc) void copyText(activeMedia.currentSrc, 'Media URL copied.');
+    if (activeMedia?.currentSrc)
+      void copyText(activeMedia.currentSrc, 'Media URL copied.');
     else showNotice('The active media has no source URL.');
   });
   onClick('[data-action="download-frame"]', downloadCurrentFrame);
@@ -633,14 +698,18 @@ function wirePanelControls() {
   query('[data-setting="large-step"]').addEventListener('change', event => {
     updateSeekSetting(event.currentTarget, 'largeSeekSeconds');
   });
-  query('[data-setting="attach-selector"]').addEventListener('change', event => {
-    settings.attachSelector = event.currentTarget.value.trim();
-    void saveSettings();
-    if (settings.attached) applyPanelAttachment();
-  });
+  query('[data-setting="attach-selector"]').addEventListener(
+    'change',
+    event => {
+      settings.attachSelector = event.currentTarget.value.trim();
+      void saveSettings();
+      if (settings.attached) applyPanelAttachment();
+    },
+  );
   query('[data-control="progress"]').addEventListener('input', event => {
     const media = activeMedia;
-    if (!media || !Number.isFinite(media.duration) || media.duration <= 0) return;
+    if (!media || !Number.isFinite(media.duration) || media.duration <= 0)
+      return;
     seekTo((Number(event.currentTarget.value) / 100) * media.duration);
   });
   for (const slider of controlPanel.querySelectorAll('[data-volume-slider]')) {
@@ -690,13 +759,23 @@ function updateSeekSetting(input, key) {
 function applyPanelPreferences() {
   if (!controlPanel) return;
   controlPanel.classList.toggle('auto-hide', settings.autoHide);
-  controlPanel.querySelector('[data-setting="auto-hide"]').checked = settings.autoHide;
-  controlPanel.querySelector('[data-setting="shortcuts"]').checked = settings.shortcutsEnabled;
-  controlPanel.querySelector('[data-setting="auto-pause"]').checked = settings.autoPauseOnBlur;
-  controlPanel.querySelector('[data-setting="fast-rate"]').value = String(settings.fastRate);
-  controlPanel.querySelector('[data-setting="small-step"]').value = String(settings.smallSeekSeconds);
-  controlPanel.querySelector('[data-setting="large-step"]').value = String(settings.largeSeekSeconds);
-  controlPanel.querySelector('[data-setting="attach-selector"]').value = settings.attachSelector;
+  controlPanel.querySelector('[data-setting="auto-hide"]').checked =
+    settings.autoHide;
+  controlPanel.querySelector('[data-setting="shortcuts"]').checked =
+    settings.shortcutsEnabled;
+  controlPanel.querySelector('[data-setting="auto-pause"]').checked =
+    settings.autoPauseOnBlur;
+  controlPanel.querySelector('[data-setting="fast-rate"]').value = String(
+    settings.fastRate,
+  );
+  controlPanel.querySelector('[data-setting="small-step"]').value = String(
+    settings.smallSeekSeconds,
+  );
+  controlPanel.querySelector('[data-setting="large-step"]').value = String(
+    settings.largeSeekSeconds,
+  );
+  controlPanel.querySelector('[data-setting="attach-selector"]').value =
+    settings.attachSelector;
   applyPanelAttachment();
 }
 
@@ -713,7 +792,9 @@ function applyPanelAttachment() {
     try {
       const target = document.querySelector(settings.attachSelector);
       if (target && (target === panelHost || panelHost.contains(target))) {
-        console.error('[Video Controls Lite] Attachment target cannot be inside the control panel.');
+        console.error(
+          '[Video Controls Lite] Attachment target cannot be inside the control panel.',
+        );
         showNotice('Choose a page element outside the control panel.');
         settings.attached = false;
         void saveSettings();
@@ -725,12 +806,20 @@ function applyPanelAttachment() {
         controlPanel.style.inset = 'auto';
         controlPanel.style.left = 'auto';
         controlPanel.style.top = 'auto';
-        controlPanel.querySelector('[data-action="attach"]').setAttribute('aria-pressed', 'true');
+        controlPanel
+          .querySelector('[data-action="attach"]')
+          .setAttribute('aria-pressed', 'true');
         return;
       }
-      if (!target) showNotice('Attachment target not found; it will attach when available.');
+      if (!target)
+        showNotice(
+          'Attachment target not found; it will attach when available.',
+        );
     } catch (error) {
-      console.error('[Video Controls Lite] Invalid panel attachment selector.', error);
+      console.error(
+        '[Video Controls Lite] Invalid panel attachment selector.',
+        error,
+      );
       showNotice('Invalid attachment selector; panel remains floating.');
       settings.attached = false;
       void saveSettings();
@@ -748,7 +837,10 @@ function applyPanelAttachment() {
   if (panelHost.parentElement !== document.documentElement) {
     document.documentElement.append(panelHost);
   }
-  const visiblePosition = clampPanelPosition(settings.position.left, settings.position.top);
+  const visiblePosition = clampPanelPosition(
+    settings.position.left,
+    settings.position.top,
+  );
   if (
     visiblePosition.left !== settings.position.left ||
     visiblePosition.top !== settings.position.top
@@ -758,10 +850,9 @@ function applyPanelAttachment() {
   }
   controlPanel.style.left = `${visiblePosition.left}px`;
   controlPanel.style.top = `${visiblePosition.top}px`;
-  controlPanel.querySelector('[data-action="attach"]').setAttribute(
-    'aria-pressed',
-    String(settings.attached),
-  );
+  controlPanel
+    .querySelector('[data-action="attach"]')
+    .setAttribute('aria-pressed', String(settings.attached));
 }
 
 /**
@@ -774,7 +865,10 @@ function applyPanelAttachment() {
  */
 function clampPanelPosition(left, top) {
   return {
-    left: Math.min(Math.max(0, left), Math.max(0, window.innerWidth - controlPanel.offsetWidth)),
+    left: Math.min(
+      Math.max(0, left),
+      Math.max(0, window.innerWidth - controlPanel.offsetWidth),
+    ),
     top: Math.min(Math.max(0, top), Math.max(0, window.innerHeight - 32)),
   };
 }
@@ -787,11 +881,15 @@ function clampPanelPosition(left, top) {
  */
 function handlePanelViewportResize() {
   if (!controlPanel || settings.attached) return;
-  const visiblePosition = clampPanelPosition(settings.position.left, settings.position.top);
+  const visiblePosition = clampPanelPosition(
+    settings.position.left,
+    settings.position.top,
+  );
   if (
     visiblePosition.left === settings.position.left &&
     visiblePosition.top === settings.position.top
-  ) return;
+  )
+    return;
   settings.position = visiblePosition;
   controlPanel.style.left = `${visiblePosition.left}px`;
   controlPanel.style.top = `${visiblePosition.top}px`;
@@ -847,7 +945,8 @@ function installDragHandling() {
   if (!controlPanel) return;
   const header = controlPanel.querySelector('[data-role="header"]');
   header.addEventListener('pointerdown', event => {
-    if (controlPanel.classList.contains('attached') || event.button !== 0) return;
+    if (controlPanel.classList.contains('attached') || event.button !== 0)
+      return;
     if (event.target.closest('button, input, label, a')) return;
     const rect = controlPanel.getBoundingClientRect();
     panelDragPointerId = event.pointerId;
@@ -860,7 +959,12 @@ function installDragHandling() {
     header.setPointerCapture(event.pointerId);
   });
   header.addEventListener('pointermove', event => {
-    if (event.pointerId !== panelDragPointerId || !panelDragOrigin || !controlPanel) return;
+    if (
+      event.pointerId !== panelDragPointerId ||
+      !panelDragOrigin ||
+      !controlPanel
+    )
+      return;
     const left = Math.min(
       Math.max(0, panelDragOrigin.left + event.clientX - panelDragOrigin.x),
       Math.max(0, window.innerWidth - controlPanel.offsetWidth),
@@ -897,7 +1001,9 @@ function renderPanel() {
 
   setBadge(
     query('[data-state="active"]'),
-    media ? `${media.tagName.toLowerCase()} · ${media.paused ? 'paused' : 'playing'}` : 'No media',
+    media
+      ? `${media.tagName.toLowerCase()} · ${media.paused ? 'paused' : 'playing'}`
+      : 'No media',
     Boolean(media && !media.paused && !media.ended),
   );
   setBadge(
@@ -919,25 +1025,41 @@ function renderPanel() {
     Boolean(media && media.networkState === HTMLMediaElement.NETWORK_NO_SOURCE),
   );
   const errorCode = media?.error?.code ?? 0;
-  setBadge(query('[data-state="error"]'), errorCode ? `E${errorCode}` : 'OK', !errorCode);
-  query('[data-state="ready"]').title = readyStateDescription(media?.readyState ?? -1);
-  query('[data-state="network"]').title = networkStateDescription(media?.networkState ?? -1);
+  setBadge(
+    query('[data-state="error"]'),
+    errorCode ? `E${errorCode}` : 'OK',
+    !errorCode,
+  );
+  query('[data-state="ready"]').title = readyStateDescription(
+    media?.readyState ?? -1,
+  );
+  query('[data-state="network"]').title = networkStateDescription(
+    media?.networkState ?? -1,
+  );
   query('[data-state="error"]').title = errorDescription(errorCode);
 
-  const hasDuration = Boolean(media && Number.isFinite(media.duration) && media.duration > 0);
+  const hasDuration = Boolean(
+    media && Number.isFinite(media.duration) && media.duration > 0,
+  );
   const progress =
     media && hasDuration ? (media.currentTime / media.duration) * 100 : 0;
-  query('[data-control="progress"]').value = String(Math.min(Math.max(progress, 0), 100));
+  query('[data-control="progress"]').value = String(
+    Math.min(Math.max(progress, 0), 100),
+  );
   query('[data-readout="progress"]').textContent = `${progress.toFixed(1)}%`;
-  query('[data-readout="elapsed"]').textContent = formatTime(media?.currentTime);
-  query('[data-readout="remaining"]').textContent = media && hasDuration
-    ? `-${formatTime(media.duration - media.currentTime)}`
-    : '—';
+  query('[data-readout="elapsed"]').textContent = formatTime(
+    media?.currentTime,
+  );
+  query('[data-readout="remaining"]').textContent =
+    media && hasDuration
+      ? `-${formatTime(media.duration - media.currentTime)}`
+      : '—';
   query('[data-readout="adjusted-remaining"]').textContent =
     media && hasDuration && media.playbackRate > 0
       ? `@${media.playbackRate.toFixed(2)}× ${formatTime((media.duration - media.currentTime) / media.playbackRate)}`
       : '';
-  query('[data-action="play"]').textContent = media && !media.paused ? '⏸' : '▶';
+  query('[data-action="play"]').textContent =
+    media && !media.paused ? '⏸' : '▶';
   query('[data-action="rate"]').textContent =
     media && Math.abs(media.playbackRate - 1) > 0.01
       ? `${media.playbackRate.toFixed(2)}×`
@@ -964,13 +1086,16 @@ function renderPanel() {
   query('[data-action="pip"]').disabled =
     !video || typeof video.requestPictureInPicture !== 'function';
   query('[data-readout="dimensions"]').textContent =
-    video?.videoWidth && video.videoHeight ? `${video.videoWidth}×${video.videoHeight}` : '—';
+    video?.videoWidth && video.videoHeight
+      ? `${video.videoWidth}×${video.videoHeight}`
+      : '—';
   query('[data-readout="area"]').textContent = video
     ? formatVideoArea(video)
     : '—';
   query('[data-readout="fps"]').textContent = updateFrameRate(video);
   query('[data-readout="bitrate"]').textContent = updateBitrate(video);
-  query('[data-track="text"]').textContent = `T ${media?.textTracks?.length ?? 0}`;
+  query('[data-track="text"]').textContent =
+    `T ${media?.textTracks?.length ?? 0}`;
   const mediaWithAudioTracks = media
     ? /** @type {HTMLMediaElement & {audioTracks?: {length: number}}} */ (media)
     : null;
@@ -989,9 +1114,13 @@ function renderPanel() {
     );
     query('[data-action="mute"]').textContent = media.muted ? '🔇' : '🔊';
     query('[data-readout="duration"]').textContent = formatTime(media.duration);
-    query('[data-readout="position"]').textContent = formatTime(media.currentTime);
-    query('[data-readout="rate-details"]').textContent = `${media.playbackRate.toFixed(2)}×`;
-    query('[data-readout="source"]').textContent = media.currentSrc || 'No source URL';
+    query('[data-readout="position"]').textContent = formatTime(
+      media.currentTime,
+    );
+    query('[data-readout="rate-details"]').textContent =
+      `${media.playbackRate.toFixed(2)}×`;
+    query('[data-readout="source"]').textContent =
+      media.currentSrc || 'No source URL';
   } else {
     query('[data-readout="duration"]').textContent = '—';
     query('[data-readout="position"]').textContent = '—';
@@ -1038,7 +1167,8 @@ function setBadge(badge, text, good = false) {
  * const label = formatTime(90); // "1:30"
  */
 function formatTime(value) {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return '—';
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
+    return '—';
   const totalSeconds = Math.floor(value);
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -1074,11 +1204,17 @@ function updateFrameRate(video) {
     lastFrameRateText = '—';
     return lastFrameRateText;
   }
-  if (typeof video.getVideoPlaybackQuality !== 'function') return lastFrameRateText;
+  if (typeof video.getVideoPlaybackQuality !== 'function')
+    return lastFrameRateText;
   const now = performance.now();
   const frames = video.getVideoPlaybackQuality().totalVideoFrames;
-  if (lastFrameSampleAt && now > lastFrameSampleAt && frames >= lastDecodedFrames) {
-    estimatedFrameRate = ((frames - lastDecodedFrames) * 1000) / (now - lastFrameSampleAt);
+  if (
+    lastFrameSampleAt &&
+    now > lastFrameSampleAt &&
+    frames >= lastDecodedFrames
+  ) {
+    estimatedFrameRate =
+      ((frames - lastDecodedFrames) * 1000) / (now - lastFrameSampleAt);
     if (estimatedFrameRate > 0) {
       estimatedFrameDuration = 1 / estimatedFrameRate;
       lastFrameRateText = `${estimatedFrameRate.toFixed(1)} fps`;
@@ -1113,7 +1249,8 @@ function updateBitrate(video) {
     now > lastBitrateSampleAt &&
     bytes >= lastDecodedBytes
   ) {
-    const bitsPerSecond = ((bytes - lastDecodedBytes) * 8 * 1000) / (now - lastBitrateSampleAt);
+    const bitsPerSecond =
+      ((bytes - lastDecodedBytes) * 8 * 1000) / (now - lastBitrateSampleAt);
     lastBitrateText =
       bitsPerSecond >= 1_000_000
         ? `${(bitsPerSecond / 1_000_000).toFixed(1)} Mbps`
@@ -1132,13 +1269,15 @@ function updateBitrate(video) {
  * const tooltip = readyStateDescription(video.readyState);
  */
 function readyStateDescription(state) {
-  return [
-    'No media information',
-    'Metadata available',
-    'Current frame available',
-    'Future data available',
-    'Enough data to play',
-  ][state] ?? 'Ready state unavailable';
+  return (
+    [
+      'No media information',
+      'Metadata available',
+      'Current frame available',
+      'Future data available',
+      'Enough data to play',
+    ][state] ?? 'Ready state unavailable'
+  );
 }
 
 /**
@@ -1149,12 +1288,14 @@ function readyStateDescription(state) {
  * const tooltip = networkStateDescription(video.networkState);
  */
 function networkStateDescription(state) {
-  return [
-    'No media selected',
-    'Network idle',
-    'Loading media',
-    'No supported media source',
-  ][state] ?? 'Network state unavailable';
+  return (
+    [
+      'No media selected',
+      'Network idle',
+      'Loading media',
+      'No supported media source',
+    ][state] ?? 'Network state unavailable'
+  );
 }
 
 /**
@@ -1165,13 +1306,15 @@ function networkStateDescription(state) {
  * const tooltip = errorDescription(video.error?.code ?? 0);
  */
 function errorDescription(code) {
-  return [
-    'No media error',
-    'Media loading aborted',
-    'Network error',
-    'Media decoding error',
-    'Media source not supported',
-  ][code] ?? 'Unknown media error';
+  return (
+    [
+      'No media error',
+      'Media loading aborted',
+      'Network error',
+      'Media decoding error',
+      'Media source not supported',
+    ][code] ?? 'Unknown media error'
+  );
 }
 
 /**
@@ -1201,7 +1344,9 @@ function togglePlayPause() {
   if (activeMedia.paused) {
     void activeMedia.play().catch(error => {
       console.error('[Video Controls Lite] Playback could not start.', error);
-      showNotice('Playback could not start; the page may require a direct click.');
+      showNotice(
+        'Playback could not start; the page may require a direct click.',
+      );
     });
   } else {
     activeMedia.pause();
@@ -1217,7 +1362,9 @@ function togglePlayPause() {
  */
 function seekTo(time) {
   if (!activeMedia || !Number.isFinite(time)) return;
-  const upperBound = Number.isFinite(activeMedia.duration) ? activeMedia.duration : Infinity;
+  const upperBound = Number.isFinite(activeMedia.duration)
+    ? activeMedia.duration
+    : Infinity;
   activeMedia.currentTime = Math.min(Math.max(time, 0), upperBound);
 }
 
@@ -1241,9 +1388,10 @@ function seekBy(seconds) {
  */
 function stepFrame(direction) {
   if (!activeMedia) return;
-  const frameDuration = Number.isFinite(estimatedFrameDuration) && estimatedFrameDuration > 0
-    ? estimatedFrameDuration
-    : 1 / 30;
+  const frameDuration =
+    Number.isFinite(estimatedFrameDuration) && estimatedFrameDuration > 0
+      ? estimatedFrameDuration
+      : 1 / 30;
   activeMedia.pause();
   seekBy(direction * frameDuration);
 }
@@ -1291,7 +1439,9 @@ function setRepeatEnd() {
     return;
   }
   repeatEnd = activeMedia.currentTime;
-  showNotice(`AB repeat set: ${formatTime(repeatStart)}–${formatTime(repeatEnd)}.`);
+  showNotice(
+    `AB repeat set: ${formatTime(repeatStart)}–${formatTime(repeatEnd)}.`,
+  );
   schedulePanelUpdate();
 }
 
@@ -1314,8 +1464,12 @@ function resetABRepeat() {
  * handleABRepeat();
  */
 function handleABRepeat() {
-  if (activeMedia && repeatStart !== null && repeatEnd !== null &&
-      activeMedia.currentTime >= repeatEnd) {
+  if (
+    activeMedia &&
+    repeatStart !== null &&
+    repeatEnd !== null &&
+    activeMedia.currentTime >= repeatEnd
+  ) {
     seekTo(repeatStart);
   }
 }
@@ -1358,15 +1512,20 @@ async function requestFullscreen() {
  * await requestPictureInPicture();
  */
 async function requestPictureInPicture() {
-  if (!(activeMedia instanceof HTMLVideoElement) ||
-      typeof activeMedia.requestPictureInPicture !== 'function') {
+  if (
+    !(activeMedia instanceof HTMLVideoElement) ||
+    typeof activeMedia.requestPictureInPicture !== 'function'
+  ) {
     showNotice('Picture-in-picture is unavailable for this media.');
     return;
   }
   try {
     await activeMedia.requestPictureInPicture();
   } catch (error) {
-    console.error('[Video Controls Lite] Picture-in-picture request failed.', error);
+    console.error(
+      '[Video Controls Lite] Picture-in-picture request failed.',
+      error,
+    );
     showNotice('Picture-in-picture could not be activated.');
   }
 }
@@ -1388,9 +1547,11 @@ function toggleMute() {
  * const image = await getCurrentFrame();
  */
 async function getCurrentFrame() {
-  if (!(activeMedia instanceof HTMLVideoElement) ||
-      !activeMedia.videoWidth ||
-      !activeMedia.videoHeight) {
+  if (
+    !(activeMedia instanceof HTMLVideoElement) ||
+    !activeMedia.videoWidth ||
+    !activeMedia.videoHeight
+  ) {
     showNotice('A video frame is not currently available.');
     return null;
   }
@@ -1522,12 +1683,14 @@ function showNotice(message) {
  * if (isTextEntryTarget(event.target)) return;
  */
 function isTextEntryTarget(target) {
-  return target instanceof Element &&
+  return (
+    target instanceof Element &&
     (target.matches(
       'input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="tel"], input[type="email"], input[type="password"], input[type="number"], textarea, select, [contenteditable=""], [contenteditable="true"]',
     ) ||
       Boolean(target.closest('[contenteditable=""]')) ||
-      Boolean(target.closest('[contenteditable="true"]')));
+      Boolean(target.closest('[contenteditable="true"]')))
+  );
 }
 
 /**
@@ -1538,8 +1701,15 @@ function isTextEntryTarget(target) {
  * document.addEventListener('keydown', handleKeyboardShortcut);
  */
 function handleKeyboardShortcut(event) {
-  if (!settings.shortcutsEnabled || isTextEntryTarget(event.target) ||
-      event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+  if (
+    !settings.shortcutsEnabled ||
+    isTextEntryTarget(event.target) ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.repeat
+  )
+    return;
   const key = event.key.toLowerCase();
   const actions = {
     k: togglePlayPause,
@@ -1563,7 +1733,12 @@ function handleKeyboardShortcut(event) {
  * document.addEventListener('auxclick', handleMiddleClick);
  */
 function handleMiddleClick(event) {
-  if (event.button !== 1 || !activeMedia || controlPanel?.contains(event.target)) return;
+  if (
+    event.button !== 1 ||
+    !activeMedia ||
+    controlPanel?.contains(event.target)
+  )
+    return;
   const target = event.target;
   if (!(target instanceof Element)) return;
   if (target === activeMedia || activeMedia.contains(target)) {
@@ -1600,7 +1775,10 @@ function handleVisibilityChange() {
   pausedForBlur = null;
   if (settings.autoPauseOnBlur && media?.isConnected && media.paused) {
     void media.play().catch(error => {
-      console.error('[Video Controls Lite] Resume after focus loss failed.', error);
+      console.error(
+        '[Video Controls Lite] Resume after focus loss failed.',
+        error,
+      );
     });
   }
 }
@@ -1638,7 +1816,10 @@ async function startVideoControlsLite() {
             customMediaReferences.delete(record.target);
             pageChanged = true;
           }
-        } else if (record.attributeName === 'class' || record.attributeName === 'id') {
+        } else if (
+          record.attributeName === 'class' ||
+          record.attributeName === 'id'
+        ) {
           pageChanged = true;
           domTreeChanged = true;
         }
@@ -1671,10 +1852,14 @@ async function startVideoControlsLite() {
     subtree: true,
   });
 
-  document.addEventListener('play', event => {
-    const media = event.target;
-    if (media instanceof HTMLMediaElement) registerMedia(media);
-  }, true);
+  document.addEventListener(
+    'play',
+    event => {
+      const media = event.target;
+      if (media instanceof HTMLMediaElement) registerMedia(media);
+    },
+    true,
+  );
   document.addEventListener('timeupdate', handleABRepeat, true);
   document.addEventListener('keydown', handleKeyboardShortcut);
   document.addEventListener('auxclick', handleMiddleClick);
@@ -1682,10 +1867,14 @@ async function startVideoControlsLite() {
   window.addEventListener('blur', pauseForBlur);
   window.addEventListener('focus', handleVisibilityChange);
   window.addEventListener('scroll', scheduleSelection, { passive: true });
-  window.addEventListener('resize', () => {
-    handlePanelViewportResize();
-    scheduleSelection();
-  }, { passive: true });
+  window.addEventListener(
+    'resize',
+    () => {
+      handlePanelViewportResize();
+      scheduleSelection();
+    },
+    { passive: true },
+  );
 
   if (settings.autoPauseOnBlur && document.hidden) pauseForBlur();
 }
@@ -1772,11 +1961,12 @@ const PANEL_MARKUP = `
 `;
 
 // Keep this policy limited to the script's fixed markup, never page-provided strings.
-const PANEL_MARKUP_POLICY = typeof trustedTypes === 'undefined'
-  ? null
-  : trustedTypes.createPolicy('tm-video-controls-lite', {
-    createHTML: () => PANEL_MARKUP,
-  });
+const PANEL_MARKUP_POLICY =
+  typeof trustedTypes === 'undefined'
+    ? null
+    : trustedTypes.createPolicy('tm-video-controls-lite', {
+        createHTML: () => PANEL_MARKUP,
+      });
 
 const PANEL_STYLES = `
   :host {
@@ -1846,4 +2036,3 @@ const PANEL_STYLES = `
 `;
 
 void startVideoControlsLite();
-})();
