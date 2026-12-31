@@ -1126,8 +1126,7 @@ function renderPanel() {
   query('[data-action="play"]').textContent =
     media && !media.paused ? '⏸' : '▶';
   const rateButton = query('[data-action="rate"]');
-  const isNormalRate =
-    media && Math.abs(media.playbackRate - 1) < 0.01;
+  const isNormalRate = media && Math.abs(media.playbackRate - 1) < 0.01;
   const currentRateText = media ? `${media.playbackRate.toFixed(2)}×` : '';
   const toggleTargetRate = isNormalRate ? `${settings.fastRate}×` : '1×';
   const activeRateIcon =
@@ -2178,7 +2177,7 @@ const PANEL_MARKUP = `
       <div class="row">
          <button type="button" data-action="set-a" data-requires-media title="Set A marker ([)">A</button>
          <button type="button" data-action="set-b" data-requires-media title="Set B marker (])">B</button>
-         <button type="button" data-action="reset-ab" data-requires-media title="Clear A-B markers (\\)">A-B ×</button>
+         <button type="button" data-action="reset-ab" data-requires-media title="Clear A-B markers (\\)">\\</button>
          <label class="inline">Fast <input type="number" min="0.1" max="16" step="0.1" data-setting="fast-rate"></label>
          <label class="inline"><input type="checkbox" data-control="loop"> Loop</label>
          <button type="button" data-action="scroll" data-requires-media title="Scroll active media into view">⌖</button>
