@@ -2150,6 +2150,15 @@ const PANEL_MARKUP = `
          <span data-track="audio" hidden>A —</span>
          <span data-track="video" hidden>V —</span>
       </span>
+      <div class="media-readouts">
+         <span data-readout="progress">0.0%</span>
+         <span data-readout="elapsed">—</span>
+         <span data-readout="remaining">—</span>
+         <span data-readout="adjusted-remaining"></span>
+         <span><b data-readout="duration">—</b></span>
+         <span>Rate <b data-readout="rate-details">—</b></span>
+      </div>
+      <input type="range" min="0" max="100" step="0.01" value="0" data-control="progress" aria-label="Playback position">
     </header>
     <div class="details" data-role="time-details" hidden>
       <span class="source">Source <b data-readout="source">—</b></span>
@@ -2200,17 +2209,9 @@ const PANEL_MARKUP = `
          <button type="button" data-action="time-details" title="Show playback time details">+</button>
       </div>
     </div>
-    <div class="media-readouts">
-      <span data-readout="progress">0.0%</span>
-      <span data-readout="elapsed">—</span>
-      <span data-readout="remaining">—</span>
-      <span data-readout="adjusted-remaining"></span>
-      <span><b data-readout="duration">—</b></span>
-      <span>Rate <b data-readout="rate-details">—</b></span>
-    </div>
+
     <div class="seekbar">
       <div class="seekbar-controls">
-        <input type="range" min="0" max="100" step="0.01" value="0" data-control="progress" aria-label="Playback position">
         <label class="inline">L
           <input type="range" min="0" max="0.25" step="0.001" value="0" data-control="volume-low" data-volume-slider>
         </label>
